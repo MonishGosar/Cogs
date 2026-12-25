@@ -54,7 +54,6 @@ h2 { font: 600 1rem/1.5 var(--words); }
 /* One card per person who needs the owner. */
 .card { padding: 1rem 1.25rem .5rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card + .card { margin-top: .75rem; }
-.card header { display: flex; justify-content: space-between; gap: 1rem; }
 .what { margin-top: .25rem; font-size: 1.125rem; line-height: 1.4; }
 .need { margin-top: .25rem; }
 blockquote { margin-top: .5rem; font: 400 1.125rem/1.5 "Tiro Devanagari Hindi", "Noto Sans Gujarati", var(--words); }
@@ -83,6 +82,8 @@ blockquote small { display: block; color: var(--muted); font: 400 1rem/1.5 var(-
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 3.5rem; padding-block: .5rem; }
 .who span { margin-left: .375rem; color: var(--muted); }
 .said { width: 100%; }
+.chase { display: grid; gap: .125rem; padding-block: .75rem; }
+.next { color: var(--muted); }
 
 summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
@@ -115,7 +116,7 @@ summary .who { margin-right: auto; }
   .topline { gap: 1.5rem; }
   .sky h1 { min-height: 1.15em; }
   h1 span { display: inline-block; }
-  .today main { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; gap: 1rem 2rem; padding-top: .5rem; }
+  .today main { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; gap: 1rem 2.5rem; padding-top: .5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

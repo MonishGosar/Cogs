@@ -90,8 +90,8 @@ def test_steps_come_from_the_list_when_none_are_set_up(owner):
         {"name": "Chitra", "phone": "9876543212", "step": "PACKING"}, {"name": "Dev", "phone": "9876543213", "step": ""})
     assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": True}
     assert team()["Chitra"]["step"] == "packing" and team()["Dev"]["step"] == ""
-    page = owner.get("/process").text
-    assert page.index("<h2>Cutting</h2>") < page.index("<h2>packing</h2>") < page.index("<h2>No step yet</h2>")
+    page = owner.get("/team").text
+    assert page.index("<h2>Cutting") < page.index("<h2>packing") < page.index("<h2>No step yet")
 
 
 def test_reorder_and_rename_keep_people(owner):
@@ -119,19 +119,56 @@ def test_bad_steps_are_explained(owner, rows, words):
     assert db.get_process()["steps"] == ["Before"]
 
 
+# --- Orders ---
+
+NECKLACES = {"what": "necklaces", "target": "5,000", "due": "2099-12-26", "value": "1,80,000"}
+
+
+def test_an_order_and_its_counts(owner):
+    steps(owner, "Casting", "Packing")
+    assert owner.post("/api/orders", json=NECKLACES).status_code == 200
+    [order] = db.list_orders()
+    assert (order["target"], order["value"]) == (5000, 180000)
+    count = lambda step, done: owner.put(f"/api/orders/{order['id']}/counts", json={"step": step, "done": done})
+    assert count("Casting", "1,200").status_code == 200 and count("Casting", "1300").status_code == 200
+    assert db.list_orders()[0]["counts"]["Casting"]["done"] == 1300
+    assert "1,300 of 5,000" in owner.get("/orders").text
+    assert "The order is for 5000" in count("Casting", "5001").json()["message"]
+    assert count("Nowhere", "1").status_code == 422 and count("Casting", "-3").status_code == 422
+    owner.delete(f"/api/orders/{order['id']}")
+    assert db.list_orders() == []
+
+
+def test_renaming_a_step_keeps_its_counts(owner):
+    steps(owner, "Casting", "Packing")
+    owner.post("/api/orders", json=NECKLACES)
+    owner.put("/api/orders/1/counts", json={"step": "Casting", "done": "10"})
+    steps(owner, ("Casting", "Moulding"), ("Packing", "Packing"))
+    assert db.list_orders()[0]["counts"]["Moulding"]["done"] == 10
+
+
+@pytest.mark.parametrize("change", [{"what": " "}, {"target": "many"}, {"target": "0"}, {"target": None}, {"due": ""}, {"due": "soon"}, {"value": "lots"}])
+def test_bad_orders_are_explained(owner, change):
+    answer = owner.post("/api/orders", json={**NECKLACES, **change})
+    assert answer.status_code == 422 and answer.json()["message"] and db.list_orders() == []
+
+
 # --- Who is allowed ---
 
 def test_strangers_see_only_the_sample_and_change_nothing(owner, visitor):
     add(owner)
     person = team()["Asha"]["id"]
-    for page in ("/", "/today", "/process", "/team", "/steps"):
+    for page in ("/", "/today", "/orders", "/team", "/steps"):
         assert "Asha</b>" not in visitor.get(page).text or page == "/"
-    assert "Suresh" in visitor.get("/today").text
+    assert "Call Suresh" in visitor.get("/today").text
     assert add(visitor, {"phone": "9123456780"}).status_code == 403
     assert steps(visitor, "Mine").status_code == 403
     assert visitor.put(f"/api/people/{person}", json=ASHA).status_code == 403
     assert visitor.post(f"/api/people/{person}/stop").status_code == 403
     assert visitor.delete(f"/api/people/{person}").status_code == 403
+    assert visitor.post("/api/orders", json=NECKLACES).status_code == 403
+    assert visitor.put("/api/orders/1/counts", json={"step": "Packing", "done": "1"}).status_code == 403
+    assert visitor.delete("/api/orders/1").status_code == 403
     assert len(db.list_people()) == 1 and db.get_process()["steps"] == ["Packing"]
 
 
@@ -143,7 +180,7 @@ def test_strangers_cannot_find_out_whose_number_is_on_the_team(owner, visitor):
 
 def test_the_owner_can_open_a_sample_and_come_back(owner):
     add(owner)
-    owner.get("/sample/machine")
+    owner.get("/sample/steel")
     assert "Asha" not in owner.get("/today").text and add(owner).status_code == 403
     owner.get("/owner/test-owner-key")
     assert "Asha" in owner.get("/today").text
@@ -152,19 +189,19 @@ def test_the_owner_can_open_a_sample_and_come_back(owner):
 def test_wrong_owner_key(visitor):
     assert visitor.get("/owner/guess", follow_redirects=False).status_code == 404
     visitor.cookies.set("owner", "guess")
-    assert "Suresh" in visitor.get("/today").text
+    assert "Call Suresh" in visitor.get("/today").text
 
 
 def test_without_an_owner_key_nobody_is_the_owner(visitor, monkeypatch):
     monkeypatch.setenv("OWNER_KEY", "")
     assert visitor.get("/owner/", follow_redirects=False).status_code == 404
-    assert "Suresh" in visitor.get("/today").text
+    assert "Call Suresh" in visitor.get("/today").text
 
 
 def test_names_are_escaped(owner):
     bad = '"><script>alert(1)</script>'
     add(owner, {"name": bad, "task": bad, "step": bad})
-    for page in ("/today", "/process", "/team", "/steps"):
+    for page in ("/today", "/orders", "/team", "/steps"):
         assert "<script>alert(1)" not in owner.get(page).text
 
 

@@ -1,7 +1,13 @@
-"""Turns a team into what the screens say. No network, no database."""
+"""Decides what the owner sees. Orders and answers go in, screens come out. No network, no database.
+
+An order moves through the steps. At each step one person says how much is done and what is in the way.
+When something is in the way, the AI gets a promise: who will fix it, and by when. It checks at that time.
+The owner is brought in only when the AI cannot settle it.
+"""
+from datetime import timedelta
+from math import ceil
 
 LIVE = ("queued", "calling", "processing")
-CARDS = ("urgent", "stuck", "unclear")
 
 # What each state is called on screen, the one that matters most first.
 WORDS = {
@@ -9,8 +15,16 @@ WORDS = {
     "processing": "Reading the answer", "calling": "Calling", "queued": "Next to call",
     "no_answer": "No answer", "failed": "Call did not go through",
     "waiting": "Waiting for a yes", "none": "Not called yet",
-    "sorted": "Sorted", "fine": "Fine",
+    "sorted": "Sorted", "fine": "On track",
 }
+
+CHECK_AFTER = timedelta(minutes=15)  # after a promised time
+ASK_AGAIN = timedelta(minutes=45)    # after no answer, or an unclear one
+OPENS, CLOSES = 9, 20                # calls go out only between these hours
+MOST_TRIES = 2                       # calls to one person in a round, before the owner hears about it
+
+
+# --- Words ----------------------------------------------------------------
 
 # Headline numbers are words: the headline font's "1" looks like an "l".
 NUMBERS = """zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen
@@ -24,103 +38,240 @@ def say(number, one="", many=""):
     return f"{word} {one if number == 1 else many}".strip()
 
 
-def build(people, time, sample, steps=(), flow=True):
-    """Everything the Today and Process screens show.
+def count(number):
+    """1234567 becomes 12,34,567, the way it is written in India."""
+    head, tail = str(number)[:-3], str(number)[-3:]
+    pairs = [head[max(i - 2, 0):i] for i in range(len(head), 0, -2)][::-1]
+    return ",".join([*pairs, tail])
 
-    people: dicts with id, name, task, step, phone, state, status and sorted, plus card text.
-    state is waiting, none, queued, calling, processing or done. status only counts once state is done.
-    steps: the names of the steps, in order. flow: whether work passes from one step to the next.
-    """
-    people = [{**p, "look": look(p)} for p in people]
-    people.sort(key=lambda p: CARDS.index(p["look"]) if p["look"] in CARDS else 9)
-    count = {word: sum(p["look"] == word for p in people) for word in WORDS}
-    line = by_step(steps, people)
+
+def rupees(value):
+    for size, name in ((10_000_000, "crore"), (100_000, "lakh")):
+        if value >= size:
+            return f"₹{value / size:.1f}".removesuffix(".0") + f" {name}"
+    return f"₹{count(value)}"
+
+
+def clock(moment):
+    return moment.strftime("%I:%M %p").lstrip("0").replace(":00", "").lower()
+
+
+def day(date, today):
+    away = (date - today).days
+    names = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+    return names.get(away) or (date.strftime("%A") if 1 < away < 7 else f"{date.day} {date:%B}")
+
+
+def on(date, today):
+    return day(date, today) if abs((date - today).days) <= 1 else f"on {day(date, today)}"
+
+
+def when(moment, now):
+    return clock(moment) if moment.date() == now.date() else f"{day(moment.date(), now.date())}, {clock(moment)}"
+
+
+def at_time(moment, now):
+    """"at 2 pm" today, "tomorrow, 9 am" after that."""
+    return f"at {clock(moment)}" if moment.date() == now.date() else when(moment, now)
+
+
+# --- Following up ---------------------------------------------------------
+
+def call_time(moment):
+    """The first allowed moment to call, at or after this one."""
+    if moment.hour < OPENS:
+        return moment.replace(hour=OPENS, minute=0)
+    if moment.hour >= CLOSES:
+        return (moment + timedelta(days=1)).replace(hour=OPENS, minute=0)
+    return moment
+
+
+def next_call(item):
+    """When the AI calls about this again."""
+    if item["look"] == "stuck":
+        return call_time(item["promise"]["by"] + CHECK_AFTER)
+    return call_time(item["at"] + ASK_AGAIN)
+
+
+def why_owner(item, order, now):
+    """Why the owner has to step in, in one sentence. None while the AI can still chase it."""
+    if item["look"] == "urgent":
+        return "This can't wait."
+    if item["look"] == "stuck":
+        promise = item.get("promise") or {}
+        who, by, was = promise.get("who"), promise.get("by"), promise.get("was")
+        if not who or not by:
+            return "Nobody has said when this will be fixed."
+        if was and by.date() > was.date():
+            return f"{who} said {when(was, now)}, and now says {when(by, now)}."
+        if promise.get("moved", 0) >= 2:
+            return f"{who} has changed the time twice. It is now {when(by, now)}."
+        if order and by.date() > order["due"]:
+            return f"{who} says {when(by, now)}, which is after the order is due."
+    if item["look"] in ("unclear", "no_answer", "failed") and item.get("tries", 1) >= MOST_TRIES:
+        return f"Called {item['name']} twice, and there is still no clear answer."
+    return None
+
+
+def follow_up(item, now):
+    """What the AI is chasing, and when it calls next."""
+    at = at_time(next_call(item), now)
+    if item["look"] == "stuck":
+        promise = item["promise"]
+        return {"title": promise["what"], "text": f"{promise['who']} said {when(promise['by'], now)}.", "next": f"Checking {at}"}
+    if item["look"] == "unclear":
+        return {"title": item["text"], "text": f"{item['name']}, {item['step']}", "next": f"Asking again {at}"}
+    return {"title": f"{item['name']} didn't answer.", "text": item["step"], "next": f"Calling again {at}"}
+
+
+# --- Orders ---------------------------------------------------------------
+
+def finish_day(done, target, since, at):
+    """The day a step ends if work keeps its pace so far. None if it has not started or is complete."""
+    if not 0 < done < target:
+        return None
+    days = (at.date() - since).days + 1
+    return at.date() + timedelta(days=ceil((target - done) * days / done))
+
+
+def order_view(order, items, steps, flow, now):
+    today, target = now.date(), order["target"]
+    line = []
+    for name in steps:
+        at_step = order["counts"].get(name) or {"done": 0}
+        people = [i for i in items if i["step"] == name and i.get("order") in (order["id"], None)]
+        done = at_step["done"]
+        stopped = any(p["look"] in ("urgent", "stuck") for p in people)
+        line.append({
+            "name": name, "done": done, "count": f"{count(done)} of {count(target)}", "people": people,
+            "percent": min(100, round(100 * done / target)),
+            "look": "stopped" if stopped else "complete" if done >= target else "moving" if done else "ahead",
+            "ends": finish_day(done, target, at_step.get("since"), at_step.get("at")), "at": at_step.get("at"),
+        })
     return {
-        "sample": sample, "time": time, "people": people, "flow": flow, "steps": line,
-        "running": any(p["look"] in LIVE for p in people),
-        "heat": heat(count),
-        "headline": headline(people, count),
-        "where": where(line, count),
+        "id": order["id"], "title": f"{count(target)} {order['what']}", "due": f"due {day(order['due'], today)}",
+        "value": rupees(order["value"]) if order.get("value") else "",
+        "line": line, "late": late(order, line, today), "clash": clash(line) if flow else None,
     }
 
 
-def look(person):
-    if person["state"] != "done":
-        return person["state"]
-    return "sorted" if person["sorted"] else person["status"]
+def late(order, line, today):
+    """Why this order may miss its date, in plain arithmetic the owner can check. None if it looks fine."""
+    unfinished = line and line[-1]["done"] < order["target"]
+    if unfinished and order["due"] < today:
+        return f"This order was due {on(order['due'], today)}."
+    for step in line:  # the first late step is the cause; the ones after it only wait
+        if step["ends"] and step["ends"] > order["due"]:
+            return f"At this pace, {step['name']} finishes {on(step['ends'], today)}. The order is due {on(order['due'], today)}."
+    return None
 
 
-def heat(count):
-    """How much orange is in the sky: 0 is calm, 1 fills it."""
-    if count["urgent"]:
-        return 1
-    return min(0.9, 0.35 + 0.2 * count["stuck"]) if count["stuck"] else 0
+def clash(line):
+    """Two neighbouring steps whose numbers cannot both be true. An older count may only be out of date."""
+    for before, after in zip(line, line[1:]):
+        if after["done"] > before["done"] and before["at"] and before["at"] >= after["at"]:
+            return {"at": after["at"], "text": f"{after['name']} says {count(after['done'])}, but {before['name']} has finished only "
+                                               f"{count(before['done'])}."}
+    return None
 
 
-def not_started(people, count):
-    """The headline before any call has gone out today, or None."""
-    if not people:
-        return ["Add your team to start."]
-    if count["waiting"] == len(people):
-        return ["Nobody can be called yet.", f"{say(len(people), 'person', 'people')} still need to say yes."
-                if len(people) > 1 else "One person still needs to say yes."]
-    if count["none"] + count["waiting"] == len(people):
+# --- The screens ----------------------------------------------------------
+
+def look(item):
+    if item["state"] != "done":
+        return item["state"]
+    return "sorted" if item.get("sorted") else item["status"]
+
+
+def build(orders, items, now, sample, steps=(), flow=True):
+    """Everything the Today and Orders screens show.
+
+    orders: dicts with id, what, target, due, value and counts (step name to done, since, at).
+    items: one per person asked, with id, name, step, order, state, status, text, at, tries, promise, story.
+    state is waiting, none, queued, calling, processing or done. status counts only once state is done.
+    """
+    items = [{**item, "look": look(item)} for item in items]
+    by_id = {order["id"]: order for order in orders}
+    cards = [order_view(order, items, steps, flow, now) for order in orders]
+    card_of = {card["id"]: card for card in cards}
+
+    phones = {item["name"]: item.get("phone") for item in items}
+
+    view = {"needs": [], "following": [], "live": [], "well": [], "idle": []}
+    for item in items:
+        order, card = by_id.get(item.get("order")), card_of.get(item.get("order"))
+        reason = why_owner(item, order, now)
+        if item["look"] in LIVE:
+            view["live"].append(item)
+        elif item["look"] in ("none", "waiting"):
+            view["idle"].append(item)
+        elif reason:
+            late_here = card and card["late"] and f" {item['step']} " in card["late"]
+            promised = (item.get("promise") or {}).get("who") or item["name"]  # whoever holds the answer
+            view["needs"].append({**item, "why": reason, "order_line": order_line(card), "late": card["late"] if late_here else None,
+                                  "call": promised, "phone": phones.get(promised)})
+        elif item["look"] in ("stuck", "unclear", "no_answer", "failed"):
+            view["following"].append({**item, **follow_up(item, now), "next_at": next_call(item)})
+        else:
+            view["well"].append(item)
+    for card in cards:
+        if card["clash"]:
+            again = call_time(card["clash"]["at"] + ASK_AGAIN)
+            view["following"].append({"id": f"clash-{card['id']}", "title": "Two counts don't match", "text": card["clash"]["text"],
+                                      "next": f"Asking both again {at_time(again, now)}", "next_at": again})
+    view["needs"].sort(key=lambda item: item["look"] != "urgent")
+    view["following"].sort(key=lambda item: item["next_at"])
+
+    view.update(sample=sample, time=clock(now), flow=flow, orders=cards, running=bool(view["live"]),
+                next_check=clock(view["following"][0]["next_at"]) if view["following"] else None)
+    view["heat"] = 1 if any(i["look"] == "urgent" for i in view["needs"]) else min(0.9, 0.35 + 0.2 * len(view["needs"])) if view["needs"] else 0
+    view["headline"] = headline(view)
+    view["orders_headline"] = orders_headline(cards)
+    return view
+
+
+def order_line(card):
+    return ", ".join(filter(None, [card["title"], card["due"], card["value"]])) if card else ""
+
+
+def headline(view):
+    """The Today screen's headline: does anything need the owner?"""
+    busy = [*view["needs"], *view["following"], *view["live"], *view["well"]]
+    if not busy:
+        waiting = sum(item["look"] == "waiting" for item in view["idle"])
+        if not view["idle"]:
+            return ["Add your team to start."]
+        if waiting == len(view["idle"]):
+            return ["Nobody can be called yet.", say(waiting, "person still needs to say yes.", "people still need to say yes.")]
         return ["No calls yet today."]
-
-
-def headline(people, count):
-    """The Today screen's headline: who needs a call."""
-    if start := not_started(people, count):
-        return start
-    out = []
-    if count["urgent"]:
-        out.append(f"{say(count['urgent'], 'person needs', 'people need')} a call now.")
-    if count["stuck"]:
-        out.append(f"{say(count['stuck'], 'person is', 'people are')} stuck.")
-    live = sum(count[state] for state in LIVE)
-    if live:
-        return [*out, f"Talking to {say(live, 'person', 'people').lower()}."]
-    if count["unclear"]:
-        out.append(f"{say(count['unclear'], 'is', 'are') if out else say(count['unclear'], 'person is', 'people are')} not clear.")
+    out = [say(len(view["needs"]), "thing needs you.", "things need you.")] if view["needs"] else []
+    if view["live"]:
+        return [*out, f"Calling {say(len(view['live']), 'person', 'people').lower()}."]
+    if view["following"]:
+        out = out or ["Nothing needs you right now."]
+        return [*out, say(len(view["following"]), "thing is being followed up.", "things are being followed up.")]
     if out:
         return out
+    # Only true if everyone was reached, nothing is stuck and no order looks late.
+    return [orders_headline(view["orders"])[0]] if any(o["late"] or o["clash"] for o in view["orders"]) else ["Everything is on track."]
 
-    # Nobody is stuck, but "everyone is fine" is only true if everyone was reached.
-    missed = count["no_answer"] + count["failed"]
-    if missed:
-        return ["Nobody is stuck so far.", f"{say(missed, 'person was', 'people were')} not reached."]
-    return ["Everyone is fine.", "Nobody needs your help."]
+
+def orders_headline(cards):
+    if not cards:
+        return ["Add your first order."]
+    slow, wrong = sum(bool(c["late"]) for c in cards), sum(bool(c["clash"]) for c in cards)
+    out = [say(slow, "order may be late.", "orders may be late.")] if slow else []
+    if wrong:
+        out.append(f"The counts don't match on {say(wrong, 'order', 'orders').lower()}.")
+    if out:
+        return out
+    if not any(step["done"] for c in cards for step in c["line"]):
+        return ["No counts yet."]
+    return ["No order looks late."]
 
 
 def by_step(steps, people):
-    """The steps in order, each with its people and the state that matters most there."""
+    """The steps in order, each with its people. People without a step come last, under an empty name."""
     line = [{"name": name, "people": [p for p in people if p["step"] == name]} for name in steps]
     loose = [p for p in people if p["step"] not in steps]
-    if loose:
-        line.append({"name": "", "people": loose})
-    rank = list(WORDS)
-    for step in line:
-        step["look"] = min((p["look"] for p in step["people"]), key=rank.index, default="empty")
-    return line
-
-
-def where(line, count):
-    """The Process screen's headline: where the work is stuck."""
-    if start := not_started([p for step in line for p in step["people"]], count):
-        return start
-    stuck = [(p, step["name"]) for step in line for p in step["people"] if p["look"] in ("urgent", "stuck")]
-    out = []
-    if len(stuck) == 1:
-        person, place = stuck[0]
-        out.append(f"{person['name']} needs a call now." if person["look"] == "urgent" else
-                   f"{person['name']} is stuck at {place}." if place else f"{person['name']} is stuck.")
-    elif stuck:
-        out.append(f"{say(len(stuck))} people are stuck.")
-    if any(count[state] for state in LIVE):
-        return [*out, "Still asking the others." if out else "Asking everyone now."]
-    if out:
-        return out
-    unsure = count["unclear"] + count["no_answer"] + count["failed"]
-    if unsure:
-        return ["Nobody is stuck so far.", f"{say(unsure, 'person', 'people')} gave no clear answer."]
-    return ["Work is moving everywhere."]
+    return [*line, {"name": "", "people": loose}] if loose else line

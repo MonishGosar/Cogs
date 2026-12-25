@@ -1,4 +1,4 @@
-// Today and Process screens. The server draws the page; this fetches a fresh copy and swaps in what changed.
+// Today and Orders screens. The server draws the page; this fetches a fresh copy and swaps in what changed.
 
 const $ = (id) => document.getElementById(id);
 const PARTS = ["headline", "live", "dock"];
@@ -26,11 +26,11 @@ async function refresh() {
 
 function swap(id, next) {
   if (next.innerHTML === drawn[id]) return;
-  drawn[id] = next.innerHTML;
   const part = $(id);
+  if (part.contains(document.activeElement) && document.activeElement.matches("input")) return;  // someone is typing
   const places = new Map([...part.querySelectorAll("[data-spot]")].map((n) => [n.dataset.spot, n.getBoundingClientRect()]));
   const open = [...part.querySelectorAll("details[open]")].map((n) => n.dataset.key);
-  part.innerHTML = drawn[id];
+  part.innerHTML = drawn[id] = next.innerHTML;
   for (const key of open) part.querySelector(`[data-key="${key}"]`)?.setAttribute("open", "");
   settle(part, places);
 }
@@ -81,13 +81,39 @@ function toast(message, undo) {
 
 const DO = {
   call: () => toast("This is a sample team, so no phone will ring."),
-  retry: ({ id }) => send(`/api/calls/${id}/retry`),
+  later: async () => { if (await send("/api/later")) scrollTo({ top: 0 }); },
   start: async () => { if (await send("/api/rounds")) scrollTo({ top: 0 }); },
   sorted: async ({ id, name }) => {
     if (!await send(`/api/calls/${id}/sorted`, { value: true })) return;
     toast(`${name} is marked as sorted.`, () => { $("toast").hidden = true; send(`/api/calls/${id}/sorted`, { value: false }); });
   },
 };
+DO.remove = async ({ id, name }) => {
+  if (!confirm(`Remove ${name}? Its counts are deleted too, and this can't be undone.`)) return;
+  try {
+    const answer = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+    if (answer.ok) location.reload(); else toast((await answer.json()).message);
+  } catch {
+    toast("No internet right now. Please try again.");
+  }
+};
+document.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const problem = form.querySelector(".problem");
+  let message = "No internet right now. Please try again.";
+  problem.hidden = true;
+  try {
+    const answer = await fetch(form.dataset.url, {
+      method: form.dataset.method, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    if (answer.ok) { location.reload(); return; }
+    message = (await answer.json()).message;
+  } catch { /* the message above already says it */ }
+  problem.textContent = message;
+  problem.hidden = false;
+});
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-do]");
   if (button) DO[button.dataset.do](button.dataset);

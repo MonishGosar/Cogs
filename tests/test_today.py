@@ -1,98 +1,176 @@
-"""What the Today and Process screens say."""
+"""What the owner sees, and when the AI follows up."""
+from datetime import date, datetime, timedelta
+
 import pytest
 
 import today
+from db import IST
+
+NOW = datetime(2026, 12, 24, 12, 30, tzinfo=IST)  # a Thursday
+STEPS = ["Cutting", "Packing"]
 
 
-def person(status=None, state="done", sorted=False, name="Asha", step="Packing"):
-    return {"id": 1, "name": name, "step": step, "state": state, "status": status, "sorted": sorted}
+def at(hour, minute=0, day=24):
+    return datetime(2026, 12, day, hour, minute, tzinfo=IST)
 
 
-def view(*people, steps=("Cutting", "Packing"), flow=True):
-    return today.build(list(people), "5:42 pm", sample=True, steps=steps, flow=flow)
+def item(status="fine", state="done", **more):
+    return {"id": 1, "name": "Asha", "step": "Packing", "order": 1, "state": state, "status": status,
+            "text": "Something", "at": NOW, "story": [], **more}
 
 
-def headline(*people):
-    return view(*people)["headline"]
+def stuck(**promise):
+    return item("stuck", promise={"what": "Boxes", "who": "Ravi", "by": at(14), **promise})
 
 
-def where(*people):
-    return view(*people)["where"]
+def order(due=date(2026, 12, 26), target=1000, **counts):
+    return {"id": 1, "what": "shirts", "target": target, "due": due, "value": 180000,
+            "counts": {step: {"done": done, "since": since, "at": when} for step, (done, since, when) in counts.items()}}
 
 
-def test_stuck_people_lead_the_headline():
-    assert headline(person("fine"), person("fine"), person("stuck")) == ["One person is stuck."]
-    assert headline(person("urgent"), person("stuck"))[0] == "One person needs a call now."
+def view(*items, orders=None, now=NOW, flow=True):
+    return today.build([order()] if orders is None else orders, list(items), now, sample=True, steps=STEPS, flow=flow)
 
 
-def test_everyone_is_fine_only_when_everyone_was_reached():
-    assert headline(person("fine"), person("fine"))[0] == "Everyone is fine."
-    assert headline(person("fine"), person("no_answer")) == ["Nobody is stuck so far.", "One person was not reached."]
-    assert headline(person("fine"), person("failed"))[0] != "Everyone is fine."
-    assert headline(person("fine"), person("unclear")) == ["One person is not clear."]
+# --- Who hears about it: the AI first, the owner only when the AI can't settle it ---
+
+def test_a_promise_is_chased_and_the_owner_is_left_alone():
+    v = view(stuck())
+    assert not v["needs"] and v["heat"] == 0
+    [chase] = v["following"]
+    assert (chase["title"], chase["text"], chase["next"]) == ("Boxes", "Ravi said 2 pm.", "Checking at 2:15 pm")
+    assert v["headline"] == ["Nothing needs you right now.", "One thing is being followed up."]
 
 
-def test_never_says_fine_while_calls_are_running():
-    assert headline(person("fine"), person("stuck", state="calling")) == ["Talking to one person."]
-    assert where(person("fine"), person("stuck", state="calling")) == ["Asking everyone now."]
+@pytest.mark.parametrize("promise, words", [
+    ({"by": None}, "Nobody has said when"), ({"who": ""}, "Nobody has said when"),
+    ({"by": at(9, day=25), "was": at(14)}, "Ravi said 2 pm, and now says tomorrow, 9 am."),
+    ({"by": at(17), "was": at(14), "moved": 2}, "changed the time twice"),
+    ({"by": at(9, day=27)}, "after the order is due"),
+])
+def test_the_owner_hears_when_a_promise_breaks(promise, words):
+    v = view(stuck(**promise))
+    assert not v["following"] and words in v["needs"][0]["why"] and v["heat"] > 0
+    assert v["headline"] == ["One thing needs you."]
 
 
-def test_numbers_are_words_for_any_team_we_expect():
-    words = [today.say(n) for n in range(1, 31)]
-    assert (words[0], words[-1], len(set(words))) == ("One", "Thirty", 30)
-    assert today.say(31) == "31"
+def test_a_small_slip_on_the_same_day_does_not_bother_the_owner():
+    assert not view(stuck(by=at(16), was=at(14), moved=1))["needs"]
+
+
+def test_a_problem_with_no_promise_at_all_goes_to_the_owner():
+    assert view(item("stuck"))["needs"]
+
+
+def test_danger_goes_to_the_owner_first_and_fills_the_sky():
+    v = view(stuck(by=None), item("urgent", id=2))
+    assert [n["look"] for n in v["needs"]] == ["urgent", "stuck"] and v["heat"] == 1
+
+
+@pytest.mark.parametrize("status", ["unclear", "no_answer", "failed"])
+def test_no_clear_answer_is_tried_once_more_then_handed_over(status):
+    assert view(item(status))["following"][0]["next"].endswith("at 1:15 pm")
+    assert "twice" in view(item(status, tries=2))["needs"][0]["why"]
+
+
+def test_sorting_it_out_calms_everything():
+    v = view(stuck(by=None) | {"sorted": True})
+    assert not v["needs"] and not v["following"] and v["heat"] == 0
+
+
+def test_the_button_calls_whoever_holds_the_answer():
+    ravi = item("fine", id=2, name="Ravi", phone="+91222")
+    need = view(stuck(by=at(9, day=25), was=at(14)) | {"phone": "+91111"}, ravi)["needs"][0]
+    assert (need["call"], need["phone"]) == ("Ravi", "+91222")
+    need = view(item("stuck", phone="+91111"))["needs"][0]
+    assert (need["call"], need["phone"]) == ("Asha", "+91111")
+
+
+# --- When it calls ---
+
+@pytest.mark.parametrize("wanted, allowed", [
+    (at(8, 59), at(9)), (at(9), at(9)), (at(19, 59), at(19, 59)), (at(20), at(9, day=25)), (at(23, 30), at(9, day=25)),
+])
+def test_never_calls_before_nine_or_after_eight(wanted, allowed):
+    assert today.call_time(wanted) == allowed
+
+
+def test_a_late_promise_is_checked_the_next_morning():
+    assert view(stuck(by=at(19, 50)))["following"][0]["next"] == "Checking tomorrow, 9 am"
+
+
+# --- Orders ---
+
+MON, WED = date(2026, 12, 21), date(2026, 12, 23)
+
+
+def test_late_by_simple_pace():
+    # 600 in 4 days is 150 a day, so 400 more take 3 days: Sunday.
+    [o] = view(orders=[order(Cutting=(600, MON, NOW))])["orders"]
+    assert o["late"] == "At this pace, Cutting finishes on Sunday. The order is due on Saturday."
+    assert view(orders=[order(Cutting=(700, MON, NOW))])["orders"][0]["late"] is None
+
+
+def test_the_first_late_step_is_named_as_the_cause():
+    [o] = view(orders=[order(Cutting=(600, MON, NOW), Packing=(100, MON, NOW))])["orders"]
+    assert "Cutting" in o["late"] and "Packing" not in o["late"]
+
+
+def test_an_order_past_its_date_is_late_until_the_last_step_is_done():
+    late = order(due=WED, Cutting=(1000, MON, NOW), Packing=(900, MON, NOW))
+    assert view(orders=[late])["orders"][0]["late"] == "This order was due yesterday."
+    late["counts"]["Packing"]["done"] = 1000
+    assert view(orders=[late])["orders"][0]["late"] is None
+
+
+def test_counts_that_cannot_both_be_true_are_asked_again():
+    v = view(orders=[order(Cutting=(500, MON, NOW), Packing=(700, MON, NOW))])
+    assert v["orders"][0]["clash"]["text"] == "Packing says 700, but Cutting has finished only 500."
+    assert v["following"][0]["next"] == "Asking both again at 1:15 pm"
+    assert "The counts don't match on one order." in v["orders_headline"]
+
+
+def test_an_older_count_is_out_of_date_not_wrong():
+    assert view(orders=[order(Cutting=(500, MON, at(18, day=23)), Packing=(700, MON, NOW))])["orders"][0]["clash"] is None
+
+
+def test_teams_side_by_side_are_never_compared():
+    assert view(orders=[order(Cutting=(500, MON, NOW), Packing=(700, MON, NOW))], flow=False)["orders"][0]["clash"] is None
+
+
+# --- Headlines never claim too much ---
+
+def test_on_track_only_when_everyone_was_reached_and_nothing_is_late():
+    assert view(item())["headline"] == ["Everything is on track."]
+    assert view(item(), item("no_answer", id=2))["headline"][0] == "Nothing needs you right now."
+    assert view(item(), orders=[order(Cutting=(600, MON, NOW))])["headline"] == ["One order may be late."]
+
+
+def test_while_calls_are_running():
+    assert view(item(), item(state="calling", id=2))["headline"] == ["Calling one person."]
+    assert view(stuck(by=None), item(state="queued", id=2))["headline"] == ["One thing needs you.", "Calling one person."]
 
 
 def test_before_the_first_call():
-    assert headline() == where() == ["Add your team to start."]
-    assert headline(person(state="none")) == where(person(state="none")) == ["No calls yet today."]
+    assert view()["headline"] == ["Add your team to start."]
+    assert view(item(state="none"))["headline"] == ["No calls yet today."]
+    assert view(item(state="waiting"))["headline"][0] == "Nobody can be called yet."
+    assert view(orders=[])["orders_headline"] == ["Add your first order."]
+    assert view()["orders_headline"] == ["No counts yet."]
 
 
-def test_people_who_have_not_agreed_are_never_counted_as_called():
-    assert headline(person(state="waiting")) == ["Nobody can be called yet.", "One person still needs to say yes."]
-    assert headline(person(state="waiting"), person(state="waiting"))[1] == "Two people still need to say yes."
-    assert headline(person(state="waiting"), person(state="none")) == ["No calls yet today."]
+# --- Words ---
+
+def test_numbers_and_money_are_written_the_indian_way():
+    assert [today.count(n) for n in (0, 999, 1000, 100000, 12345678)] == ["0", "999", "1,000", "1,00,000", "1,23,45,678"]
+    assert [today.rupees(n) for n in (500, 95000, 180000, 200000, 25000000)] == ["₹500", "₹95,000", "₹1.8 lakh", "₹2 lakh", "₹2.5 crore"]
 
 
-def test_a_sorted_person_calms_the_sky():
-    assert view(person("stuck"))["heat"] > 0
-    assert view(person("stuck", sorted=True))["heat"] == 0
+def test_days_are_said_the_way_people_say_them():
+    said = [today.day(NOW.date() + timedelta(days=n), NOW.date()) for n in (-1, 0, 1, 2, 6, 7)]
+    assert said == ["yesterday", "today", "tomorrow", "Saturday", "Wednesday", "31 December"]
 
 
-def test_sky_warms_with_more_people_and_fills_when_urgent():
-    heats = [view(*[person("stuck")] * n)["heat"] for n in range(5)]
-    assert heats == sorted(heats) and heats[-1] < 1
-    assert view(person("urgent"))["heat"] == 1
-
-
-def test_most_urgent_first():
-    people = view(*[person(s) for s in ("fine", "unclear", "stuck", "urgent")])["people"]
-    assert [p["look"] for p in people] == ["urgent", "stuck", "unclear", "fine"]
-
-
-# --- Process ---
-
-def test_process_headline_names_the_person_and_the_place():
-    assert where(person("fine"), person("stuck", name="Suresh", step="Cutting")) == ["Suresh is stuck at Cutting."]
-    assert where(person("stuck", name="Suresh", step="")) == ["Suresh is stuck."]
-    assert where(person("stuck"), person("urgent")) == ["Two people are stuck."]
-    assert where(person("stuck"), person("fine", state="calling"))[1] == "Still asking the others."
-
-
-def test_process_headline_does_not_claim_more_than_it_knows():
-    assert where(person("fine"), person("fine")) == ["Work is moving everywhere."]
-    assert where(person("fine"), person("no_answer")) == ["Nobody is stuck so far.", "One person gave no clear answer."]
-
-
-def test_a_step_shows_the_state_that_matters_most_there():
-    steps = view(person("fine"), person("stuck"), person("fine", step="Cutting"))["steps"]
-    assert [(s["name"], s["look"], len(s["people"])) for s in steps] == [("Cutting", "fine", 1), ("Packing", "stuck", 2)]
-
-
-def test_people_without_a_step_are_still_shown():
-    steps = view(person("fine", step=""))["steps"]
-    assert [(s["name"], s["look"]) for s in steps] == [("Cutting", "empty"), ("Packing", "empty"), ("", "fine")]
-
-
-def test_every_state_has_a_name_on_screen():
-    assert {*today.LIVE, *today.CARDS, "fine", "no_answer", "failed", "none", "waiting", "sorted"} == set(today.WORDS)
+def test_headline_numbers_are_words():
+    words = [today.say(n) for n in range(1, 31)]
+    assert (words[0], words[-1], len(set(words))) == ("One", "Thirty", 30)

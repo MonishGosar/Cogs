@@ -1,9 +1,9 @@
-"""The owner's team and the steps they work in, in one SQLite file."""
+"""The owner's orders, team and steps, in one SQLite file."""
 import os
 import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
 LANGUAGES = ("Hindi", "Marathi", "Gujarati", "English")
@@ -23,6 +23,21 @@ CREATE TABLE IF NOT EXISTS workers (
     task TEXT NOT NULL,
     consent_at TEXT,  -- empty until they say yes; nobody is called while it is empty
     stopped_at TEXT
+);
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY,
+    what TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    due TEXT NOT NULL,
+    value INTEGER
+);
+CREATE TABLE IF NOT EXISTS counts (
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    step_id INTEGER NOT NULL REFERENCES steps(id) ON DELETE CASCADE,
+    done INTEGER NOT NULL,
+    since TEXT NOT NULL,  -- the day work on this step began
+    at TEXT NOT NULL,     -- when this count was given
+    PRIMARY KEY (order_id, step_id)
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -182,3 +197,58 @@ def save_process(steps, flow):
                 con.execute("INSERT INTO steps (name, position) VALUES (?, ?)", (name, position))
         con.executemany("DELETE FROM steps WHERE id = ?", [(old,) for old in ids.values()])
         con.execute("INSERT OR REPLACE INTO settings VALUES ('flow', ?)", ("yes" if flow else "no",))
+
+
+# --- Orders ---------------------------------------------------------------
+
+def whole(value, problem, most=10_000_000_000):
+    """1,000 and 1000 both become 1000."""
+    text = re.sub(r"[,\s₹]", "", str(value if value is not None else ""))
+    if not re.fullmatch(r"\d+", text, re.ASCII) or int(text) > most:
+        raise Invalid(problem)
+    return int(text)
+
+
+def list_orders():
+    with connect() as con:
+        orders = [dict(row) for row in con.execute("SELECT * FROM orders ORDER BY due, id")]
+        counts = con.execute("SELECT counts.*, steps.name FROM counts JOIN steps ON steps.id = step_id").fetchall()
+    for order in orders:
+        order["due"] = date.fromisoformat(order["due"])
+        order["counts"] = {c["name"]: {"done": c["done"], "since": date.fromisoformat(c["since"]), "at": datetime.fromisoformat(c["at"])}
+                           for c in counts if c["order_id"] == order["id"]}
+    return orders
+
+
+def add_order(what, target, due, value=None):
+    what = tidy(what)
+    if not what:
+        raise Invalid("Write what you are making.")
+    target = whole(target, "Write how many, as a number.")
+    if not target:
+        raise Invalid("Write how many, as a number.")
+    try:
+        due = date.fromisoformat(str(due))
+    except ValueError:
+        raise Invalid("Pick the date it is due.") from None
+    value = whole(value, "Write the order value as a number, or leave it empty.") if tidy(value) else None
+    with connect() as con:
+        con.execute("INSERT INTO orders (what, target, due, value) VALUES (?, ?, ?, ?)", (what, target, due.isoformat(), value))
+
+
+def set_count(order_id, step, done):
+    """The latest count for one step. It replaces the one before."""
+    done = whole(done, "Write how many are done, as a number.")
+    with connect() as con:
+        row = con.execute("SELECT steps.id, target FROM steps, orders WHERE steps.name = ? AND orders.id = ?", (step, order_id)).fetchone()
+        if not row:
+            raise Invalid("This order or step is no longer there. Reload the page.")
+        if done > row["target"]:
+            raise Invalid(f"The order is for {row['target']}. Check the number.")
+        con.execute("INSERT INTO counts VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET done = excluded.done, at = excluded.at",
+                    (order_id, row["id"], done, now()[:10], now()))
+
+
+def delete_order(order_id):
+    with connect() as con:
+        con.execute("DELETE FROM orders WHERE id = ?", (order_id,))

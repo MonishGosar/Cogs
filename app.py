@@ -1,6 +1,6 @@
 """The web app. Run: uvicorn app:app --reload
 
-Without the owner's cookie every page shows a made-up business, and nothing can be saved or called.
+Without the owner's cookie every page shows a made-up factory, and nothing can be saved or called.
 """
 import hashlib
 import hmac
@@ -65,7 +65,7 @@ def owner_link(key: str, request: Request):
 
 @app.get("/sample/{business}")
 def open_sample(business: str, request: Request, view: str = "today"):
-    if business not in demo.BUSINESSES or view not in ("today", "process", "team", "steps"):
+    if business not in demo.BUSINESSES or view not in ("today", "orders", "team", "steps"):
         raise HTTPException(404)
     response = RedirectResponse(f"/{view}", status_code=303)
     remember(response, request, "business", business)
@@ -79,7 +79,7 @@ def remember(response, request, name, value, days=1):
 
 
 def forget_round(response):
-    for name in ("started", "sorted", "retried"):
+    for name in ("started", "sorted", "later"):
         response.delete_cookie(f"demo_{name}")
 
 
@@ -97,14 +97,14 @@ def landing(request: Request):
 
 @app.get("/today")
 def today_page(request: Request):
-    """Who needs a call."""
+    """What needs the owner, and what the AI is chasing."""
     return page(request, "today", "screen", view=current(request))
 
 
-@app.get("/process")
-def process_page(request: Request):
-    """Where the work is stuck, what happened there and what it can hold up."""
-    return page(request, "process", "screen", view=current(request))
+@app.get("/orders")
+def orders_page(request: Request):
+    """How far each order is, step by step."""
+    return page(request, "orders", "screen", view=current(request))
 
 
 @app.get("/team")
@@ -139,9 +139,8 @@ def current(request):
         return demo.build(time.time(), **visitor_round(request))
     # Their answers and stories start with the first real call (M2).
     team, process = setup(request)
-    team = [{**p, "state": p["look"], "status": None, "sorted": False} for p in team if not p["stopped_at"]]
-    clock = datetime.now(db.IST).strftime("%I:%M %p").lstrip("0").lower()
-    return today.build(team, clock, sample=False, **process)
+    team = [{**p, "state": p["look"]} for p in team if not p["stopped_at"]]
+    return today.build(db.list_orders(), team, datetime.now(db.IST), sample=False, **process)
 
 
 def visitor_round(request):
@@ -158,8 +157,8 @@ def visitor_round(request):
     business = request.cookies.get("business")
     business = business if business in demo.BUSINESSES else demo.FIRST
     marked = request.cookies.get("demo_sorted", "").split(".")
-    ids = {p["id"] for p in demo.BUSINESSES[business]["team"] if str(p["id"]) in marked}
-    return {"business": business, "started": seconds("demo_started"), "retried": seconds("demo_retried"), "sorted_ids": ids}
+    ids = {call["id"] for call in demo.BUSINESSES[business]["calls"] if str(call["id"]) in marked}
+    return {"business": business, "started": seconds("demo_started"), "later": seconds("demo_later"), "sorted_ids": ids}
 
 
 # --- Calls ----------------------------------------------------------------
@@ -185,12 +184,13 @@ def mark_sorted(call_id: int, request: Request, value: bool = Body(embed=True)):
     return response
 
 
-@app.post("/api/calls/{call_id}/retry")
-def retry(call_id: int, request: Request):
+@app.post("/api/later")
+def skip_ahead(request: Request):
+    """Sample only: jump to the time when the AI checks on what it was promised."""
     if is_owner(request):
         raise HTTPException(404)
     response = JSONResponse({"ok": True})
-    remember(response, request, "demo_retried", str(time.time()))
+    remember(response, request, "demo_later", str(time.time()))
     return response
 
 
@@ -237,6 +237,27 @@ def delete_person(person_id: int, request: Request):
 def save_steps(request: Request, steps: list[dict] = Body(max_length=50), flow: bool = Body()):
     owner_only(request)
     db.save_process(steps, flow)
+    return {"ok": True}
+
+
+@app.post("/api/orders")
+def add_order(request: Request, order: dict = Body()):
+    owner_only(request)
+    db.add_order(order.get("what"), order.get("target"), order.get("due"), order.get("value"))
+    return {"ok": True}
+
+
+@app.put("/api/orders/{order_id}/counts")
+def set_count(order_id: int, request: Request, step: str = Body(), done: str = Body()):
+    owner_only(request)
+    db.set_count(order_id, step, done)
+    return {"ok": True}
+
+
+@app.delete("/api/orders/{order_id}")
+def delete_order(order_id: int, request: Request):
+    owner_only(request)
+    db.delete_order(order_id)
     return {"ok": True}
 
 

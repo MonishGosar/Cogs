@@ -2,8 +2,9 @@
 
 A visitor's round is worked out from the moment they pressed the button, which is kept
 in their own cookie. So nothing is stored here, and visitors cannot affect each other.
+Every sample day is Thursday, 12:30 pm, so the story reads the same whenever it is opened.
 """
-from datetime import datetime
+from datetime import date, datetime
 
 import today
 from db import IST
@@ -11,134 +12,164 @@ from db import IST
 LINES = 4       # calls at once, the same limit as Sarvam pay as you go
 THINKING = 3    # seconds between the call ending and the answer appearing
 
-# Everyone here is made up. "seconds" is how long the pretend call lasts.
-# "before" is yesterday, "since" is what they told us happened today, "told" is how the call went.
+
+def at(hour, minute=0, day=24):
+    return datetime(2026, 12, day, hour, minute, tzinfo=IST)
+
+
+def since(done, day=21):
+    """A count as it stood on Wednesday evening."""
+    return {"done": done, "since": date(2026, 12, day), "at": at(18, day=23)}
+
+
+NOW, LATER = at(12, 30), at(13, 15)
+
+# Everyone here is made up. "seconds" is how long the pretend call lasts. "done" is the new count.
+# A call with "after" is one the AI decides to make because of an earlier answer; it changes that answer.
+# "later" is what the AI hears when it checks again at 1:15 pm.
 BUSINESSES = {
+    "jewellery": {
+        "name": "Jewellery workshop",
+        "steps": ["Casting", "Polishing", "Plating", "Stone setting", "Packing"],
+        "flow": True,
+        "orders": [
+            {"id": 1, "what": "necklaces", "target": 5000, "due": date(2026, 12, 26), "value": 180000, "counts": {
+                "Casting": since(5000), "Polishing": since(4000), "Plating": since(2650),
+                "Stone setting": since(2500), "Packing": since(2500)}},
+            {"id": 2, "what": "bangle sets", "target": 800, "due": date(2026, 12, 30), "value": None, "counts": {
+                "Casting": since(800, 22), "Polishing": since(300, 23)}},
+        ],
+        "others": [{"id": 6, "name": "Suresh", "task": "Buys material", "language": "Hindi"}],
+        "calls": [
+            {"id": 1, "name": "Mahesh", "step": "Casting", "language": "Hindi", "seconds": 5,
+             "status": "fine", "text": "All 5,000 are cast.", "done": 5000},
+            {"id": 2, "name": "Kavita", "step": "Polishing", "language": "Marathi", "seconds": 7, "status": "no_answer"},
+            {"id": 3, "name": "Ramesh", "step": "Plating", "language": "Hindi", "seconds": 8, "done": 3000,
+             "status": "stuck", "text": "The plating chemical has run out.",
+             "promise": {"what": "Plating chemical", "who": "Suresh", "by": at(14)},
+             "quote": "350 हुए हैं, केमिकल खत्म हो गया है", "quote_lang": "hi", "quote_en": "350 are done. The chemical has run out.",
+             "told": ["Said work was going on. Asked how many, and said 350 are done today.",
+                      "The chemical has run out. Suresh promised it by 2 pm."]},
+            {"id": 4, "name": "Farida", "step": "Stone setting", "language": "Hindi", "seconds": 6,
+             "status": "fine", "text": "2,900 are set.", "done": 2900},
+            {"id": 5, "name": "Imran", "step": "Packing", "language": "Hindi", "seconds": 7, "done": 2700,
+             "status": "stuck", "text": "The boxes have run out.",
+             "promise": {"what": "Packing boxes", "who": "Imran", "by": at(13)},
+             "told": ["2,700 are packed. More boxes come by 1 pm."]},
+            {"id": 6, "name": "Suresh", "after": 3, "language": "Hindi", "seconds": 7, "changes": {
+                "promise": {"what": "Plating chemical", "who": "Suresh", "by": at(9, day=25), "was": at(14), "moved": 1},
+                "quote": "सप्लायर बोल रहा है कल सुबह मिलेगा", "quote_lang": "hi", "quote_en": "The supplier says we'll get it tomorrow morning.",
+                "told": ["Called Suresh to confirm. The supplier now says tomorrow morning."]}},
+        ],
+        "later": [
+            {"id": 5, "seconds": 5, "status": "fine", "text": "The boxes came. 2,850 are packed.", "done": 2850,
+             "told": ["Checked again. The boxes came, and 2,850 are packed."]},
+            {"id": 2, "seconds": 7, "status": "fine", "text": "4,600 are polished.", "done": 4600,
+             "told": ["Called again. 4,600 are polished."]},
+        ],
+    },
     "steel": {
         "name": "Steel rolling mill",
-        "steps": ["Billet yard", "Furnace", "Rolling", "Cooling bed", "Cutting", "Dispatch"],
+        "steps": ["Furnace", "Rolling", "Cutting", "Dispatch"],
         "flow": True,
-        "team": [
-            {"id": 1, "name": "Meena", "step": "Cutting", "task": "Shear 1", "language": "Marathi", "seconds": 5,
-             "status": "fine", "text": "Cut 12 tonnes. 3 are left.", "before": "Finished the 8 mm order."},
-            {"id": 2, "name": "Suresh", "step": "Rolling", "task": "Stand 3", "language": "Hindi", "seconds": 9,
-             "status": "stuck", "text": "Stand 3 has been stopped since morning.", "need": "a fitter and a new bearing",
-             "quote": "बेयरिंग जाम हो गया है साहब", "quote_lang": "hi", "quote_en": "The bearing has jammed, sir.",
-             "before": "Rolled the 8 mm order.", "since": [("Morning", "Stand 3 stopped.")],
-             "told": "Said everything was fine at first. After a second question, said the bearing had jammed."},
-            {"id": 3, "name": "Imran", "step": "Dispatch", "task": "Trucks", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "Both trucks have left.", "before": "Loaded one truck."},
-            {"id": 4, "name": "Farida", "step": "Cooling bed", "task": "Bundling", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "The bed is clear for the next batch.", "before": "Bundled the 8 mm order."},
-            {"id": 5, "name": "Jignesh", "step": "Furnace", "task": "Reheating", "language": "Gujarati", "seconds": 8,
-             "status": "unclear", "text": "Didn't say when the next batch will be ready.",
+        "orders": [
+            {"id": 1, "what": "tonnes of 10 mm bars", "target": 40, "due": date(2026, 12, 26), "value": 2200000, "counts": {
+                "Furnace": since(26, 22), "Rolling": since(22, 22), "Cutting": since(20, 22), "Dispatch": since(10, 23)}},
+        ],
+        "others": [{"id": 5, "name": "Prakash", "task": "Maintenance", "language": "Hindi"}],
+        "calls": [
+            {"id": 1, "name": "Jignesh", "step": "Furnace", "language": "Gujarati", "seconds": 6,
+             "status": "unclear", "text": "No clear time for the next batch.",
              "quote": "થઈ જશે, ચિંતા ના કરો", "quote_lang": "gu", "quote_en": "It will get done, don't worry.",
-             "before": "Heated two batches.",
-             "told": "Asked twice when it will be ready. Both answers were “it will get done”."},
-            {"id": 6, "name": "Kavita", "step": "Billet yard", "task": "Stock count", "language": "Hindi", "seconds": 8,
-             "status": "no_answer", "text": "", "before": "New billets came in.",
-             "retry": {"status": "fine", "text": "The count is finished."}},
-            {"id": 7, "name": "Ramesh", "step": "Rolling", "task": "Stand 1", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "The rolls on Stand 1 are changed.", "before": "Rolled the 8 mm order."},
+             "told": ["Asked twice when the next batch will be ready. Both answers were “it will get done”."]},
+            {"id": 2, "name": "Vikram", "step": "Rolling", "language": "Hindi", "seconds": 7, "done": 24,
+             "status": "stuck", "text": "A bearing on Stand 3 has jammed.",
+             "promise": {"what": "New bearing for Stand 3", "who": "Prakash", "by": at(13)},
+             "told": ["24 tonnes are rolled. A bearing on Stand 3 has jammed.", "Prakash is fitting a new one by 1 pm."]},
+            {"id": 3, "name": "Meena", "step": "Cutting", "language": "Marathi", "seconds": 5,
+             "status": "fine", "text": "24 tonnes are cut.", "done": 24},
+            {"id": 4, "name": "Harish", "step": "Dispatch", "language": "Hindi", "seconds": 8, "done": 26,
+             "status": "stuck", "text": "There is no truck for the next load.",
+             "quote": "ट्रक का कुछ पता नहीं है", "quote_lang": "hi", "quote_en": "There is no news about the truck.",
+             "told": ["26 tonnes have gone. Nobody has booked the next truck."]},
+            {"id": 5, "name": "Prakash", "after": 2, "language": "Hindi", "seconds": 6, "changes": {
+                "told": ["Called Prakash to confirm. The bearing will be in by 1 pm."]}},
         ],
-    },
-    "machine": {
-        "name": "Machine shop",
-        "steps": ["Raw material", "Turning", "Milling", "Grinding", "Inspection", "Dispatch"],
-        "flow": True,
-        "team": [
-            {"id": 1, "name": "Vikram", "step": "Turning", "task": "Lathe 2", "language": "Hindi", "seconds": 5,
-             "status": "fine", "text": "Turned 60 shafts. 15 are left.", "before": "Set up the lathe for the shaft order."},
-            {"id": 2, "name": "Santosh", "step": "Milling", "task": "Milling machine 1", "language": "Marathi", "seconds": 9,
-             "status": "stuck", "text": "The cutting tool broke and there is no spare.", "need": "a 12 mm end mill",
-             "quote": "टूल तुटलंय, स्पेअर नाही", "quote_lang": "mr", "quote_en": "The tool has broken. There is no spare.",
-             "before": "Started the shaft order."},
-            {"id": 3, "name": "Anita", "step": "Inspection", "task": "Final check", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "The first lot has passed.", "before": "Checked the gauges."},
-            {"id": 4, "name": "Harish", "step": "Grinding", "task": "Grinder", "language": "Gujarati", "seconds": 7,
-             "status": "no_answer", "text": "", "before": "Dressed the grinding wheel.",
-             "retry": {"status": "fine", "text": "The first lot is ground."}},
-            {"id": 5, "name": "Deepak", "step": "Raw material", "task": "Steel bars", "language": "Hindi", "seconds": 10,
-             "status": "stuck", "text": "The steel bars haven't arrived.", "need": "someone to call the supplier",
-             "quote": "माल अभी तक नहीं आया", "quote_lang": "hi", "quote_en": "The material hasn't come yet.",
-             "before": "Ordered steel bars."},
-            {"id": 6, "name": "Salma", "step": "Dispatch", "task": "Packing", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "The first lot is packed.", "before": "Made the crates."},
-        ],
-    },
-    "maintenance": {
-        "name": "Plant maintenance",
-        "steps": ["Electrical", "Cranes", "Mechanical"],
-        "flow": False,
-        "team": [
-            {"id": 1, "name": "Rafiq", "step": "Electrical", "task": "Panels", "language": "Hindi", "seconds": 5,
-             "status": "fine", "text": "Three panels are checked. One is left.", "before": "Planned the panel checks."},
-            {"id": 2, "name": "Pooja", "step": "Electrical", "task": "Motors", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "The pump motor is running again.", "before": "Took out the pump motor."},
-            {"id": 3, "name": "Nitin", "step": "Cranes", "task": "Bay 2 crane", "language": "Gujarati", "seconds": 9,
-             "status": "urgent", "text": "The wire rope on the Bay 2 crane is worn out.",
-             "need": "the crane contractor, before anyone lifts a load",
-             "quote": "ક્રેનનો વાયર ઘસાઈ ગયો છે", "quote_lang": "gu", "quote_en": "The crane's wire rope has worn out.",
-             "before": "Checked the Bay 1 crane."},
-            {"id": 4, "name": "Lata", "step": "Mechanical", "task": "Pumps", "language": "Marathi", "seconds": 6,
-             "status": "fine", "text": "One pump is greased. Two are left.", "before": "Collected the grease and seals."},
-            {"id": 5, "name": "George", "step": "Mechanical", "task": "Compressor", "language": "English", "seconds": 8,
-             "status": "fine", "text": "The new filter is in.", "before": "Ordered a filter."},
+        "later": [
+            {"id": 2, "seconds": 6, "status": "fine", "text": "Stand 3 is running again.", "done": 25,
+             "told": ["Checked again. The bearing is in and Stand 3 is running."]},
+            {"id": 1, "seconds": 5, "status": "fine", "text": "The next batch is ready at 3 pm.", "done": 30,
+             "told": ["Asked again. The next batch is ready at 3 pm."]},
+            {"id": 4, "seconds": 7, "done": 22,
+             "told": ["Asked again, because Cutting had finished only 24. Counted again: 22 have gone."]},
         ],
     },
 }
-FIRST = "steel"
+FIRST = "jewellery"
 
 
 def people(business=FIRST):
     """The sample team for the Team screen. Numbers starting with 00000 cannot ring anyone."""
-    return [{**p, "phone": f"+91 00000 0000{p['id']}", "consent_at": "yes", "stopped_at": None}
-            for p in BUSINESSES[business]["team"]]
-
-
-def schedule(team):
-    """Yields (person, start, end). The fifth call waits until a line is free."""
-    free = [0] * LINES
-    for person in team:
-        line = free.index(min(free))
-        start, free[line] = free[line], free[line] + person["seconds"]
-        yield person, start, free[line]
-
-
-def state_at(elapsed, start, end, status):
-    if elapsed < start:
-        return "queued"
-    if elapsed < end:
-        return "calling"
-    if status != "no_answer" and elapsed < end + THINKING:
-        return "processing"
-    return "done"
-
-
-def story(person, state, clock):
-    """What happened, oldest first. Today's part is known only once they have answered."""
-    before = [("Yesterday", person["before"])]
-    if state != "done":
-        return before
-    return [*before, *person.get("since", []), (clock, person.get("told") or person["text"] or "No answer.")]
-
-
-def build(now, business=FIRST, started=None, sorted_ids=(), retried=None):
-    """started and retried are seconds since the epoch, or None. With no round, show a finished one."""
     shop = BUSINESSES[business]
-    moment = datetime.fromtimestamp(started, IST) if started else datetime(2026, 12, 25, 17, 42)
-    clock = moment.strftime("%I:%M %p").lstrip("0").lower()
-    team = []
-    for person, start, end in schedule(shop["team"]):
-        result = person
-        state = state_at(now - started, start, end, person["status"]) if started else "done"
-        if retried and "retry" in person:
-            result = {**person, **person["retry"]}
-            state = state_at(now - retried, 0, person["seconds"], result["status"])
-        team.append({
-            **{key: result.get(key) for key in
-               ("id", "name", "step", "task", "status", "text", "need", "quote", "quote_lang", "quote_en")},
-            "phone": None, "state": state, "story": story(result, state, clock),
-            "can_retry": result["status"] == "no_answer", "sorted": person["id"] in sorted_ids,
-        })
-    return today.build(team, clock, sample=True, steps=shop["steps"], flow=shop["flow"])
+    team = [{"id": c["id"], "name": c["name"], "step": c["step"], "task": "", "language": c["language"]}
+            for c in shop["calls"] if "step" in c] + [{**p, "step": ""} for p in shop["others"]]
+    return [{**p, "phone": f"+91 00000 0000{p['id']}", "consent_at": "yes", "stopped_at": None} for p in team]
+
+
+def play(calls, elapsed):
+    """The state of each call this many seconds in. A call caused by another is unknown until that one is read."""
+    free, read, states = [0] * LINES, {}, {}
+    for call in calls:
+        ready = read[call["after"]] if "after" in call else 0
+        line = free.index(min(free))
+        start = max(free[line], ready)
+        end = free[line] = start + call["seconds"]
+        read[call["id"]] = end + (0 if call.get("status") == "no_answer" else THINKING)
+        if elapsed >= read[call["id"]]:
+            states[call["id"]] = "done"
+        elif elapsed >= end:
+            states[call["id"]] = "processing"
+        elif elapsed >= start:
+            states[call["id"]] = "calling"
+        elif elapsed >= ready:
+            states[call["id"]] = "queued"
+    return states
+
+
+def build(now, business=FIRST, started=None, later=None, sorted_ids=()):
+    """started and later are seconds since the epoch, or None. With no round, show a finished one."""
+    shop = BUSINESSES[business]
+    first = play(shop["calls"], now - started if started and not later else float("inf"))
+    second = play(shop["later"], now - later) if later else {}
+    clock = LATER if later else NOW
+
+    items, extra = {}, []
+    for call in shop["calls"]:
+        state = first.get(call["id"])
+        if "after" not in call:
+            items[call["id"]] = {**call, "phone": None, "order": 1, "state": state, "at": NOW, "tries": 1,
+                                 "story": [(today.clock(NOW), line) for line in told(call)] if state == "done" else []}
+        elif state == "done":
+            asked = items[call["after"]]
+            asked.update({**call["changes"], "story": [*asked["story"], *[(today.clock(NOW), line) for line in told(call["changes"])]]})
+        elif state:
+            extra.append({"id": 90 + call["id"], "name": call["name"], "step": "", "state": state})
+    for call in shop["later"]:
+        item, state = items[call["id"]], second.get(call["id"])
+        if state == "done":
+            story = [*item["story"], *[(today.clock(LATER), line) for line in told(call)]]
+            item.update({**call, "at": LATER, "tries": 2, "story": story})
+        elif state:
+            item["state"] = state
+
+    orders = [{**order, "counts": dict(order["counts"])} for order in shop["orders"]]
+    for item in items.values():
+        item["sorted"] = item["id"] in sorted_ids
+        if item["state"] == "done" and "done" in item:
+            before = orders[0]["counts"].get(item["step"]) or {"since": NOW.date()}
+            orders[0]["counts"][item["step"]] = {**before, "done": item["done"], "at": item["at"]}
+    return today.build(orders, [*items.values(), *extra], clock, sample=True, steps=shop["steps"], flow=shop["flow"])
+
+
+def told(call):
+    return call.get("told") or [call.get("text") or "No answer."]

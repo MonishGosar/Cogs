@@ -2,7 +2,7 @@
 
 {% macro nav(page, sample, time="") %}
 <nav class="topline">
-  {% for key, title in (("today", "Today"), ("process", "Process"), ("team", "Team")) %}
+  {% for key, title in (("today", "Today"), ("orders", "Orders"), ("team", "Team")) %}
   <a href="/{{ key }}"{% if page == key %} aria-current="page"{% endif %}>{{ title }}</a>
   {% endfor %}
   {% if sample or time %}<span class="{{ 'tag' if sample }}">{% if sample %}Sample{{ ", " if time }}{% endif %}<span class="time">{{ time }}</span></span>{% endif %}
@@ -13,127 +13,117 @@
 {% macro lines(texts) %}{% for text in texts %}<span>{{ text }}</span> {% endfor %}{% endmacro %}
 
 
-{# One dark button per screen: the first person who needs a call. #}
-{% macro actions(p, ns) %}
-{% set button = "button" if ns.first else "button line" %}
-{% set ns.first = false %}
-<div class="do">
-  {% if p.phone %}<a class="{{ button }}" href="tel:{{ p.phone }}">Call {{ p.name }}</a>
-  {% else %}<button class="{{ button }}" type="button" data-do="call">Call {{ p.name }}</button>{% endif %}
-  <button class="quiet" type="button" data-do="sorted" data-id="{{ p.id }}" data-name="{{ p.name }}">Mark as sorted</button>
-</div>
+{% macro story(item) %}
+<ol class="story">
+  {% for when, what in item.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
+  {% if item.look == "sorted" %}<li><b>Now</b> <span>You marked this as sorted.</span></li>{% endif %}
+</ol>
 {% endmacro %}
 
 
-{% macro today_list(view) %}
-{% set ns = namespace(first=true) %}
-{% for look in ("urgent", "stuck", "unclear") %}
-{% set group = view.people | selectattr("look", "equalto", look) | list %}
-{% if group %}
+{# --- Today: what needs the owner, what the AI is chasing, and everything else folded away --- #}
+
+{% macro today_view(view) %}
+{% if view.needs %}
 <section class="group">
-  <h2 class="{{ 'sun' if look != 'unclear' }}">{{ words[look] }}</h2>
-  {% for p in group %}
-  <article class="card" data-spot="{{ p.id }}">
-    <header><b>{{ p.name }}</b><span class="aside">{{ p.step or p.task }}</span></header>
-    <p class="what">{{ p.text }}</p>
-    {% if p.need %}<p class="need">Needs <b>{{ p.need }}</b></p>{% endif %}
-    {% if p.quote %}<blockquote><span lang="{{ p.quote_lang }}">“{{ p.quote }}”</span> <small>{{ p.quote_en }}</small></blockquote>{% endif %}
-    {{ actions(p, ns) }}
-  </article>
-  {% endfor %}
+  <h2 class="sun">Needs you</h2>
+  {% for item in view.needs %}{{ need(item, loop.first) }}{% endfor %}
 </section>
 {% endif %}
-{% endfor %}
-{% set live = view.people | selectattr("look", "in", ("queued", "calling", "processing")) | list %}
-{% if live %}
-<ul class="rows group">
-  {% for p in live %}<li class="row" data-spot="{{ p.id }}"><span class="who"><b>{{ p.name }}</b> <span>{{ p.step or p.task }}</span></span> <span class="aside">{{ words[p.look] }}</span></li>{% endfor %}
-</ul>
-{% endif %}
-<div class="group">
-{% for look in ("fine", "no_answer", "failed", "none", "waiting", "sorted") %}
-{% set group = view.people | selectattr("look", "equalto", look) | list %}
-{% if group %}
-<details class="fold" data-key="{{ look }}">
-  <summary><span>{{ words[look] }} <span class="aside">{{ group | length }}</span></span></summary>
+{% if view.live %}
+<section class="group">
+  <h2>Calling now</h2>
   <ul class="rows">
-    {% for p in group %}
-    <li class="row" data-spot="{{ p.id }}">
-      <span class="who"><b>{{ p.name }}</b> <span>{{ p.step or p.task }}</span></span>
-      {% if look == "no_answer" and p.can_retry %}<button class="quiet" type="button" data-do="retry" data-id="{{ p.id }}">Call again</button>{% endif %}
-      {% if p.text %}<span class="said">{{ p.text }}</span>{% endif %}
-    </li>
+    {% for item in view.live %}<li class="row" data-spot="{{ item.id }}"><span class="who"><b>{{ item.name }}</b> <span>{{ item.step }}</span></span> <span class="aside">{{ words[item.look] }}</span></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if view.following %}
+<section class="group">
+  <h2>Being followed up</h2>
+  <ul class="rows">
+    {% for item in view.following %}
+    <li class="chase" data-spot="{{ item.id }}"><b>{{ item.title }}</b> <span>{{ item.text }}</span> <span class="next">{{ item.next }}</span></li>
     {% endfor %}
   </ul>
-</details>
+</section>
 {% endif %}
-{% endfor %}
-</div>
-{% endmacro %}
-
-
-{# The work as one line. The thread breaks at a step where someone is stuck, if work passes in order. #}
-{% macro process_line(view) %}
-{% set ns = namespace(first=true) %}
-<ol class="work{{ '' if view.flow else ' apart' }}">
-  {% for step in view.steps %}
-  {% set stopped = step.look in ("urgent", "stuck") %}
-  {% set after = loop.nextitem.name if view.flow and loop.nextitem and loop.nextitem.name else "" %}
-  {% set loud = step.people | selectattr("look", "in", ("urgent", "stuck")) | list %}
-  {% set quiet = step.people | rejectattr("look", "in", ("urgent", "stuck")) | list %}
-  <li class="step {{ step.look }}{{ ' stopped' if stopped }}">
-    {% if stopped and after %}{{ snap() }}{% endif %}
-    <h2>{{ step.name or "No step yet" }}</h2>
-    {% for p in loud %}{{ person(p, step, after, ns) }}{% endfor %}
-    {% if quiet | length > 2 %}
-    <details data-key="rest-{{ loop.index }}">
-      <summary>{% for look, group in quiet | groupby("look") %}{{ group | length }} {{ words[look] | lower }}{{ ", " if not loop.last }}{% endfor %}</summary>
-      {% for p in quiet %}{{ person(p, step, "", ns) }}{% endfor %}
-    </details>
-    {% else %}
-    {% for p in quiet %}{{ person(p, step, "", ns) }}{% endfor %}
-    {% endif %}
-    {% if not step.people %}<p class="aside">No one here yet</p>{% endif %}
-  </li>
-  {% endfor %}
-</ol>
-{% endmacro %}
-
-
-{% macro snap() %}<svg class="snap" viewBox="0 0 24 44" aria-hidden="true"><path d="M12 0c0 7 0 9 5 12s-1 8-4 4"/><path d="M12 44c0-7 0-9-5-12s1-8 4-4"/></svg>{% endmacro %}
-
-
-{# Someone who is stuck is shown in full. Everyone else is one line that opens. #}
-{% macro person(p, step, after, ns) %}
-{% set stuck = p.look in ("urgent", "stuck") %}
-{% if stuck %}
-<div class="person" data-spot="{{ p.id }}">
-  <p class="by"><b>{{ p.name }}</b> <span class="badge {{ p.look }}">{{ words[p.look] }}</span></p>
-  <p class="what">{{ p.text }}</p>
-  {{ actions(p, ns) }}
-  <details data-key="story-{{ p.id }}" open>
-    <summary>What happened</summary>
-    {{ story(p, stuck, after) }}
+<div class="group">
+  {% for look in ("fine", "sorted", "none", "waiting") %}
+  {% set group = (view.well + view.idle) | selectattr("look", "equalto", look) | list %}
+  {% if group %}
+  <details class="fold" data-key="{{ look }}">
+    <summary><span>{{ words[look] }} <span class="aside">{{ group | length }}</span></span></summary>
+    <ul class="rows">
+      {% for item in group %}<li class="row" data-spot="{{ item.id }}"><span class="who"><b>{{ item.name }}</b> <span>{{ item.step or item.task }}</span></span>{% if item.text %}<span class="said">{{ item.text }}</span>{% endif %}</li>{% endfor %}
+    </ul>
   </details>
+  {% endif %}
+  {% endfor %}
 </div>
-{% elif p.story %}
-<details class="person" data-spot="{{ p.id }}" data-key="story-{{ p.id }}">
-  <summary><b>{{ p.name }}</b> <span class="{{ p.look }}">{{ words[p.look] }}</span></summary>
-  {{ story(p, stuck, after) }}
-</details>
-{% else %}
-<p class="person" data-spot="{{ p.id }}"><b>{{ p.name }}</b> <span class="aside">{{ words[p.look] }}</span></p>
-{% endif %}
 {% endmacro %}
 
 
-{% macro story(p, stuck, after) %}
-<ol class="story">
-  {% for when, what in p.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
-  {% if p.look == "sorted" %}<li><b>Now</b> <span>Sorted.</span></li>{% endif %}
-  {% if stuck and p.need %}<li><b>Now</b> <span>Needs {{ p.need }}.</span></li>{% endif %}
-  {% if stuck and after %}<li><b>Next</b> <span>This can hold up {{ after }}.</span></li>{% endif %}
-</ol>
+{# One dark button per screen: the first thing that needs the owner. #}
+{% macro need(item, first) %}
+<article class="card" data-spot="{{ item.id }}">
+  <p class="aside">{{ item.step }}{% if item.order_line %}: {{ item.order_line }}{% endif %}</p>
+  <p class="what">{{ item.text }}</p>
+  <p>{{ item.why }}</p>
+  {% if item.late %}<p>{{ item.late }}</p>{% endif %}
+  <div class="do">
+    {% if item.phone %}<a class="button{{ '' if first else ' line' }}" href="tel:{{ item.phone }}">Call {{ item.call }}</a>
+    {% else %}<button class="button{{ '' if first else ' line' }}" type="button" data-do="call">Call {{ item.call }}</button>{% endif %}
+    <button class="quiet" type="button" data-do="sorted" data-id="{{ item.id }}" data-name="{{ item.step or item.name }}">Mark as sorted</button>
+  </div>
+  <details data-key="story-{{ item.id }}">
+    <summary>What happened</summary>
+    {{ story(item) }}
+    {% if item.quote %}<blockquote><span lang="{{ item.quote_lang }}">“{{ item.quote }}”</span> <small>{{ item.quote_en }}</small></blockquote>{% endif %}
+  </details>
+</article>
+{% endmacro %}
+
+
+{# --- Orders: the line fills up as work gets done --- #}
+
+{% macro orders_view(view, edit=false) %}
+{% for order in view.orders %}
+<section class="order">
+  <h2>{{ order.title }}</h2>
+  <p class="aside">D{{ [order.due[1:], order.value] | select | join(", ") }}</p>
+  {% if order.late %}<p class="sun">{{ order.late }}</p>{% endif %}
+  {% if order.clash %}<p class="sun">{{ order.clash.text }}</p>{% endif %}
+  <ol class="work{{ '' if view.flow else ' apart' }}">
+    {% for step in order.line %}
+    <li class="step {{ step.look }}" style="--done: {{ step.percent }}%">
+      <h3>{{ step.name }}</h3>
+      <p>{{ step.count }}</p>
+      {% for item in step.people %}
+      {% if item.story %}
+      <details data-key="order-{{ order.id }}-{{ item.id }}">
+        <summary>{{ item.name }} <span class="aside">{{ words[item.look] }}</span></summary>
+        {{ story(item) }}
+      </details>
+      {% else %}<p>{{ item.name }} <span class="aside">{{ words[item.look] }}</span></p>{% endif %}
+      {% endfor %}
+      {% if edit %}
+      <details data-key="fix-{{ order.id }}-{{ loop.index }}">
+        <summary>Change count</summary>
+        <form data-url="/api/orders/{{ order.id }}/counts" data-method="PUT">
+          <input type="hidden" name="step" value="{{ step.name }}">
+          <input name="done" inputmode="numeric" autocomplete="off" value="{{ step.done }}" aria-label="How many are done at {{ step.name }}">
+          <button class="quiet" type="submit">Save</button>
+          <p class="problem" role="alert" hidden></p>
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if edit %}<button class="quiet" type="button" data-do="remove" data-id="{{ order.id }}" data-name="{{ order.title }}">Remove this order</button>{% endif %}
+</section>
+{% endfor %}
 {% endmacro %}
 
 

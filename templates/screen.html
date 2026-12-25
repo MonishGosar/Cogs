@@ -6,17 +6,34 @@
 <header class="sky" id="sky" style="--heat: {{ view.heat }}">
   <div class="wide">
     {{ parts.nav(page, sample, view.time) }}
-    <h1 id="headline" aria-live="polite">{{ parts.lines(view.headline if page == 'today' else view.where) }}</h1>
+    <h1 id="headline" aria-live="polite">{{ parts.lines(view.headline if page == "today" else view.orders_headline) }}</h1>
     <p id="note" class="note" hidden></p>
   </div>
 </header>
-{% if page == "process" and not sample and view.people %}<p class="wide edit"><a href="/steps">Change the steps</a></p>{% endif %}
-<main class="wide" id="live">{{ parts.today_list(view) if page == "today" else parts.process_line(view) }}</main>
+{% if page == "orders" %}
+<div class="wide">
+  <details class="card add"{% if not view.orders %} open{% endif %}>
+    <summary><b>Add an order</b></summary>
+    <form class="fields" data-url="/api/orders" data-method="POST">
+      <label><span>How many</span><input name="target" inputmode="numeric" autocomplete="off" placeholder="5,000"></label>
+      <label><span>What are you making?</span><input name="what" autocomplete="off" placeholder="necklaces"></label>
+      <label><span>Due on</span><input name="due" type="date"></label>
+      <label><span>Order value (optional)</span><input name="value" inputmode="numeric" autocomplete="off" placeholder="₹"></label>
+      <p class="problem" role="alert" hidden></p>
+      <button class="button" type="submit">Add order</button>
+    </form>
+    <p class="aside">Every order goes through the same steps. <a href="/steps">Change the steps</a></p>
+  </details>
+</div>
+{% endif %}
+<main class="wide" id="live">{{ parts.today_view(view) if page == "today" else parts.orders_view(view, edit=not sample) }}</main>
 <div class="dock" id="dock" data-running="{{ 'yes' if view.running else 'no' }}">
-  {% if not view.people %}<a class="button" href="/steps">Set up your team</a>
+  {% if page == "today" %}
+  {% if view.headline[0].startswith("Add your team") %}<a class="button" href="/steps">Set up your factory</a>
   {% else %}
-  {% set busy = view.people | selectattr("look", "in", ("urgent", "stuck", "unclear")) | list %}
-  <button class="button{{ ' line' if busy }}" type="button" data-do="start"{{ " disabled" if view.running }}>{{ "Calling now" if view.running else "Call everyone" }}</button>
+  <button class="button{{ ' line' if view.needs }}" type="button" data-do="start"{{ " disabled" if view.running }}>{{ "Calling now" if view.running else "Call everyone" }}</button>
+  {% if sample and view.next_check and not view.running %}<button class="quiet" type="button" data-do="later">Skip to {{ view.next_check }}</button>{% endif %}
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}

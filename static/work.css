@@ -1,46 +1,43 @@
-/* Process: one thread runs through every step, and snaps where someone is stuck.
-   Down the page on a phone, across it on a computer. .down keeps it vertical, .apart has no thread. */
-.edit { padding-bottom: .5rem; }
-.work { margin-bottom: 1rem; }
+/* Orders: one line runs through every step, and fills up as work gets done.
+   Down the page on a phone, across it on a computer. .down keeps it vertical, .apart has no joins. */
+.order { padding-block: 1.5rem; border-top: 1px solid var(--line); }
+.order:first-child { border-top: 0; padding-top: .5rem; }
+.order > h2 { font-size: 1.25rem; }
+.order > .sun { display: flex; align-items: baseline; gap: .5rem; margin-top: .25rem; }
+.order > .sun::before { flex: none; }
+.work { margin-top: 1.25rem; }
 .step { position: relative; padding: 0 0 1.25rem 2.25rem; }
-.step h2 { font: 600 1.125rem/1.5rem var(--words); padding-top: .25rem; }
-.person { margin-top: .25rem; }
-.by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; margin-bottom: .25rem; }
+.step h3 { font: 600 1.0625rem/1.5rem var(--words); padding-top: .25rem; }
 
-/* The knot for each step, and the thread to the next one. */
+/* The knot for each step, and the line to the next one. */
 .step::before {
   content: ""; position: absolute; left: 0; top: .5rem; z-index: 1; width: 1rem; height: 1rem;
-  border: 2px solid var(--thread); border-radius: 50%; background: var(--paper);
+  border: 2px solid var(--fill, var(--thread)); border-radius: 50%; background: var(--paper);
 }
-.step::after { content: ""; position: absolute; left: calc(.5rem - 1px); top: 1.5rem; bottom: -.5rem; width: 2px; background: var(--thread); }
-.step:last-child::after, .apart .step::after { display: none; }
-.step.fine::before, .step.sorted::before { border-color: #7F9A72; background: #7F9A72; }
-.stopped::before { border-color: var(--ember); background: var(--ember); }
-.step.calling::before, .step.processing::before { border-color: var(--link); }
-.stopped::after { background: linear-gradient(transparent 2.75rem, var(--thread) 0); }
-.snap { position: absolute; left: -.25rem; top: 1.5rem; width: 1.5rem; height: 2.75rem; fill: none; stroke: var(--ember); stroke-width: 2; stroke-linecap: round; }
+.step::after {
+  content: ""; position: absolute; left: calc(.5rem - 1.5px); top: 1.5rem; bottom: -.5rem; width: 3px;
+  background: linear-gradient(var(--fill, var(--thread)) var(--done, 0%), var(--line) 0);
+}
+.complete, .moving { --fill: #7F9A72; }
+.stopped { --fill: var(--ember); }
+.complete::before, .stopped::before { background: var(--fill); }
+.down .step:last-child::after { display: none; }
 
-.step summary { justify-content: flex-start; gap: .5rem; min-height: 3rem; color: var(--link); white-space: nowrap; }
-.step summary > span { color: var(--muted); }
-.step summary > .fine, .step summary > .sorted { color: var(--leaf); }
-.step details.person { margin-top: 0; }
-details.person > summary { color: var(--ink); white-space: normal; }
-.story { display: grid; gap: .625rem; padding-bottom: .5rem; }
+.step summary { justify-content: flex-start; gap: .5rem; min-height: 3rem; }
+.story { display: grid; gap: .5rem; padding-bottom: .75rem; }
 .story li { display: grid; grid-template-columns: 5rem 1fr; gap: .75rem; }
 .story b { font-weight: 500; color: var(--muted); }
 
 @media (min-width: 56rem) {
-  .work:not(.down) { display: flex; overflow-x: auto; margin-top: 1rem; padding-block: .75rem 1rem; }
-  .work:not(.down) > .step { flex: 1 1 0; min-width: 7.5rem; padding: 1.75rem 1rem 0 0; }
-  .work:not(.down) > .stopped { flex-grow: 2.4; min-width: 15rem; padding-right: 1.5rem; }
-  .work:not(.down) details.person > summary { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; margin-bottom: .5rem; }
-  .work:not(.down) details.person > summary b { grid-column: 1 / -1; }
+  .work:not(.down) { display: flex; overflow-x: auto; }
+  .work:not(.down) > .step { flex: 1 1 0; min-width: 8.5rem; padding: 1.75rem 1rem 0 0; }
   .work:not(.down) > .step::before { top: 0; }
-  .work:not(.down) > .step::after { left: 1rem; right: 0; top: calc(.5rem - 1px); bottom: auto; width: auto; height: 2px; }
-  .work:not(.down) > .stopped::after { background: linear-gradient(90deg, transparent 2.75rem, var(--thread) 0); }
-  .work:not(.down) .snap { left: 1.625rem; top: -.875rem; transform: rotate(-90deg); }
-  .work:not(.down) .step:not(.stopped) .story li { grid-template-columns: 1fr; gap: 0; }
-  .work:not(.down) .do .button { flex-basis: 10rem; }
+  .work:not(.down) > .step::after {
+    left: 1rem; right: 0; top: calc(.5rem - 1.5px); bottom: auto; width: auto; height: 3px;
+    background: linear-gradient(90deg, var(--fill, var(--thread)) var(--done, 0%), var(--line) 0);
+  }
+  .work.apart:not(.down) > .step::after { right: 1rem; }
+  .work:not(.down) .story li { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* Setting up: steps and people. */
@@ -68,7 +65,7 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
 #list .step input { flex: 1 1 14rem; }
 .moves { display: flex; gap: 1.25rem; }
 
-.add { margin-bottom: 2rem; padding-block: .5rem; }
+.add { margin-bottom: 1.5rem; padding-block: .25rem; }
 .add[open] { padding-bottom: 1.25rem; }
 .add textarea { display: block; margin-top: .5rem; }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -79,6 +76,11 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
 .found .problem { margin-block: 0 .5rem; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; }
 .fields span { display: block; margin-bottom: .25rem; }
+.fields .button, .fields .problem { grid-column: 1 / -1; margin: 0; }
+.fields .button { max-width: 16rem; }
+.fields + .aside { margin-top: 1rem; }
+.step form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-bottom: .75rem; }
+.step form input { width: 7rem; }
 .find { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: 1.5rem; }
 .find input { flex: 1 1 12rem; max-width: 24rem; }
 .one form { padding-bottom: 1rem; }
