@@ -10,8 +10,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 @pytest.fixture
 def visitor(tmp_path, monkeypatch):
     """Someone who opened the public link."""
-    monkeypatch.setenv("ATKA_DB", str(tmp_path / "test.db"))
+    import db
+    monkeypatch.setenv("ATKA_DB", str(tmp_path / "owner.db"))
+    monkeypatch.setenv("ATKA_DATA", str(tmp_path / "data"))
     monkeypatch.setenv("OWNER_KEY", "test-owner-key")
+    for name in ("GOOGLE", "MICROSOFT", "NOTION"):
+        monkeypatch.delenv(f"{name}_CLIENT_ID", raising=False)
+        monkeypatch.delenv(f"{name}_CLIENT_SECRET", raising=False)
+    db.FILE.set(tmp_path / "owner.db")  # so a test can look inside the owner's file
     from app import app
     return TestClient(app)
 

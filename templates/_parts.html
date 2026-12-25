@@ -55,7 +55,7 @@
   <details class="fold" data-key="{{ look }}">
     <summary><span>{{ words[look] }} <span class="aside">{{ group | length }}</span></span></summary>
     <ul class="rows">
-      {% for item in group %}<li class="row" data-spot="{{ item.id }}"><span class="who"><b>{{ item.name }}</b> <span>{{ item.step or item.task }}</span></span>{% if item.text %}<span class="said">{{ item.text }}</span>{% endif %}</li>{% endfor %}
+      {% for item in group %}<li class="row" data-spot="{{ item.id }}"><span class="who"><b>{{ item.name }}</b> <span>{{ item.step or item.task }}</span></span>{% if item.text %}<span class="said">{{ item.text }}</span>{% endif %}{% if look == "sorted" %}<button class="quiet" type="button" data-do="unsort" data-id="{{ item.id }}">Not sorted yet</button>{% endif %}</li>{% endfor %}
     </ul>
   </details>
   {% endif %}

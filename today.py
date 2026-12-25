@@ -8,6 +8,7 @@ from datetime import timedelta
 from math import ceil
 
 LIVE = ("queued", "calling", "processing")
+ANSWERS = ("urgent", "stuck", "unclear", "no_answer", "failed", "fine")
 
 # What each state is called on screen, the one that matters most first.
 WORDS = {
@@ -15,7 +16,7 @@ WORDS = {
     "processing": "Reading the answer", "calling": "Calling", "queued": "Next to call",
     "no_answer": "No answer", "failed": "Call did not go through",
     "waiting": "Waiting for a yes", "none": "Not called yet",
-    "sorted": "Sorted", "fine": "On track",
+    "sorted": "Sorted", "fine": "Says it's on track",
 }
 
 CHECK_AFTER = timedelta(minutes=15)  # after a promised time
@@ -180,7 +181,7 @@ def clash(line):
 def look(item):
     if item["state"] != "done":
         return item["state"]
-    return "sorted" if item.get("sorted") else item["status"]
+    return "sorted" if item.get("sorted") else item["status"] if item.get("status") in ANSWERS else "unclear"
 
 
 def build(orders, items, now, sample, steps=(), flow=True):
@@ -246,14 +247,30 @@ def headline(view):
         return ["No calls yet today."]
     out = [say(len(view["needs"]), "thing needs you.", "things need you.")] if view["needs"] else []
     if view["live"]:
-        return [*out, f"Calling {say(len(view['live']), 'person', 'people').lower()}."]
+        calling = sum(item["look"] == "calling" for item in view["live"])
+        return [*out, f"Calling {say(calling, 'person', 'people').lower()}." if calling else "Reading the answers."]
     if view["following"]:
         out = out or ["Nothing needs you right now."]
         return [*out, say(len(view["following"]), "thing is being followed up.", "things are being followed up.")]
     if out:
         return out
-    # Only true if everyone was reached, nothing is stuck and no order looks late.
-    return [orders_headline(view["orders"])[0]] if any(o["late"] or o["clash"] for o in view["orders"]) else ["Everything is on track."]
+    if any(o["late"] or o["clash"] for o in view["orders"]):
+        return [orders_headline(view["orders"])[0]]
+    # A call tells us what people said, not what is true. And nobody speaks for those we never called.
+    if view["idle"]:
+        return ["Nobody reported a problem so far.", say(len(view["idle"]), "person was not called.", "people were not called.")]
+    return ["Nobody reported a problem."]
+
+
+def summary(view):
+    """Today in a few plain sentences, for a message or a page."""
+    lines = [" ".join(view["headline"])]
+    lines += [f"Needs you: {item['text']} {item['why']}" for item in view["needs"]]
+    lines += [f"Being followed up: {item['title']} {item['text']} {item['next']}." for item in view["following"]]
+    for order in view["orders"]:
+        done = ", ".join(f"{step['name']} {step['count']}" for step in order["line"])
+        lines.append(f"{order['title']}, {order['due']}. {order['late'] or ''} {done}".replace("  ", " ").strip())
+    return lines
 
 
 def orders_headline(cards):

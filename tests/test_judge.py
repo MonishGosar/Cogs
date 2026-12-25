@@ -3,7 +3,7 @@ import pytest
 
 import judge
 
-CALM = {"blocked": 0.05, "needs_owner": 0.05, "specific": 0.9, "urgent": 0.02, "stop_calls": 0.02, "wrong_person": 0.02}
+CALM = {"blocked": 0.05, "needs_owner": 0.05, "specific": 0.9, "urgent": 0.02, "stop_calls": 0.02, "wrong_person": 0.02, "patched": 0.02}
 
 
 def said(*texts):
@@ -35,6 +35,11 @@ def test_danger_comes_first_even_in_one_short_sentence():
 
 def test_a_stuck_worker_who_hangs_up_is_still_stuck():
     assert status(turns=said("Machine band hai."), blocked=0.9) == "stuck"
+
+
+@pytest.mark.parametrize("change", [{"urgent": 0.2}, {"urgent": 0.49}, {"wrong_person": 0.3}, {"patched": 0.5}])
+def test_a_hint_of_trouble_is_never_fine(change):
+    assert status(**change) == "unclear"
 
 
 def test_the_wrong_person_never_counts_as_the_worker():

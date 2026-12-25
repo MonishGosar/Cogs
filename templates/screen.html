@@ -24,10 +24,29 @@
     </form>
     <p class="aside">Every order goes through the same steps. <a href="/steps">Change the steps</a></p>
   </details>
+  {% if me %}
+  <p class="mail">Find new orders in
+    {% for name in ("gmail", "outlook") %}
+    {% if apps[name].on %}<button class="quiet" type="button" data-do="mail" data-name="{{ name }}">{{ apps[name].title }}</button>
+    {% elif apps[name].ready %}<a href="/auth/start/{{ name }}">{{ apps[name].title }}</a>
+    {% else %}<span class="aside">{{ apps[name].title }} (not set up yet)</span>{% endif %}{{ " or " if loop.first }}
+    {% endfor %}</p>
+  <div id="mail"></div>
+  <template id="mail-order">
+    <form class="card fields" data-url="/api/orders" data-method="POST">
+      <p class="aside from"></p>
+      <label><span>How many</span><input name="target" inputmode="numeric" autocomplete="off"></label>
+      <label><span>What</span><input name="what" autocomplete="off"></label>
+      <label><span>Due on</span><input name="due" type="date"></label>
+      <p class="problem" role="alert" hidden></p>
+      <button class="button line" type="submit">Add order</button>
+    </form>
+  </template>
+  {% endif %}
 </div>
 {% endif %}
 <main class="wide" id="live">{{ parts.today_view(view) if page == "today" else parts.orders_view(view, edit=not sample) }}</main>
-<div class="dock" id="dock" data-running="{{ 'yes' if view.running else 'no' }}">
+<div class="dock" id="dock" data-sample="{{ sample | lower }}" data-running="{{ 'yes' if view.running else 'no' }}">
   {% if page == "today" %}
   {% if view.headline[0].startswith("Add your team") %}<a class="button" href="/steps">Set up your factory</a>
   {% else %}

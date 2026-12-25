@@ -17,6 +17,8 @@ QUESTIONS = {
         "rather than only a general 'it is fine' or 'it will be done'?"},
     "urgent": {"type": "noul", "instructions":
         "Does the worker describe an injury, a danger, a threat or a medical problem?"},
+    "patched": {"type": "noul", "instructions":
+        "Is the work going on only because of a temporary fix, or a part that may fail soon?"},
     "stop_calls": {"type": "noul", "instructions":
         "Did the worker clearly ask not to be called again by this assistant?"},
     "wrong_person": {"type": "noul", "instructions":
@@ -38,6 +40,7 @@ YES_NO = [name for name, question in QUESTIONS.items() if question["type"] == "n
 URGENT = 0.5
 STUCK = 0.6
 DOUBT = 0.3
+HINT = 0.2       # even a hint of danger is never "fine"
 CONCRETE = 0.5
 ASKED = 0.7      # stopping calls for good, or treating it as the wrong person, needs a clearer yes
 ENOUGH_TURNS = 2
@@ -60,8 +63,10 @@ def decide(answers, turns, enough=ENOUGH_TURNS):
         return "stuck"
     if len([t for t in turns if t["role"] == "worker" and t["text"].strip()]) < enough:
         return "unclear"
-    if max(answers["blocked"], answers["needs_owner"]) >= DOUBT or answers["specific"] < CONCRETE:
+    if max(answers["blocked"], answers["needs_owner"], answers["wrong_person"]) >= DOUBT or answers["specific"] < CONCRETE:
         return "unclear"
+    if answers["urgent"] >= HINT or answers["patched"] >= CONCRETE:
+        return "unclear"  # still running, but on a patch: worth a call before it stops
     return "fine"
 
 

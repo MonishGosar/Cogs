@@ -103,6 +103,15 @@ summary .who { margin-right: auto; }
 .foot { padding-block: 1.5rem 2rem; color: var(--muted); font-size: .9375rem; }
 .foot p + p { margin-top: .5rem; }
 
+.account { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+.signin { display: grid; justify-items: start; gap: 1rem; max-width: 70rem; }
+.signin .button { max-width: 20rem; }
+.topline .name { margin-right: auto; font: 400 1.625rem/1 var(--display) !important; }
+.apps .do { margin: 0; }
+.apps .button { min-width: 0; }
+.mail { margin-bottom: 1.25rem; }
+#mail { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
+
 .toast {
   position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%);
   display: flex; align-items: center; gap: 1rem; width: max-content; max-width: calc(100vw - 2rem);

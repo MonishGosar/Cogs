@@ -14,7 +14,7 @@ import sarvam
 from db import IST
 
 NOW = datetime(2026, 12, 24, 12, 30, tzinfo=IST)
-CALM = {"blocked": 0.05, "needs_owner": 0.05, "specific": 0.9, "urgent": 0.02, "stop_calls": 0.02, "wrong_person": 0.02}
+CALM = {"blocked": 0.05, "needs_owner": 0.05, "specific": 0.9, "urgent": 0.02, "stop_calls": 0.02, "wrong_person": 0.02, "patched": 0.02}
 FORM = {"done": 350, "problem": "Plating chemical has run out", "who": "Suresh", "day": "today", "time": "14:00"}
 SAID = "worker: 350 are done. The chemical has run out. Suresh will bring it by 2."
 
@@ -80,6 +80,35 @@ def test_no_key_stops_before_any_request(monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "")
     with pytest.raises(sarvam.Trouble, match="same line"):
         sarvam.connect()
+
+
+# --- Orders in emails are suggestions, and only if the number is really there ---
+
+MAILS = [{"sender": "buyer@example.com", "subject": "Order", "text": "Please send 5,000 necklaces by 2 January."}]
+FOUND = {"email": 1, "target": 5000, "what": "necklaces", "due": "2027-01-02"}
+
+
+def orders(*found):
+    return sarvam.orders_in(stand_in(form={"orders": list(found)}), MAILS, NOW.date())
+
+
+def test_an_order_in_an_email_is_suggested():
+    assert orders(FOUND) == [{"target": 5000, "what": "necklaces", "due": "2027-01-02", "sender": "buyer@example.com", "subject": "Order"}]
+
+
+@pytest.mark.parametrize("change", [{"target": 90000}, {"target": 0}, {"target": "5000"}, {"email": 2}, {"email": 0}, {"what": " "}])
+def test_an_order_nobody_wrote_is_dropped(change):
+    assert orders({**FOUND, **change}) == []
+
+
+@pytest.mark.parametrize("due", ["", "soon", "2020-01-01", None])
+def test_a_date_that_cannot_be_right_is_left_empty(due):
+    assert orders({**FOUND, "due": due})[0]["due"] == ""
+
+
+def test_no_emails_means_no_request():
+    assert sarvam.orders_in(None, [], NOW.date()) == []
+    assert sarvam.orders_in(stand_in(form="broken"), MAILS, NOW.date()) == []
 
 
 # --- A voice note, all the way to the owner's screen ---

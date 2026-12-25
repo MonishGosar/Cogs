@@ -1,12 +1,13 @@
-"""The owner's orders, team and steps, in one SQLite file."""
-import os
+"""One owner's orders, team and steps. Every account has its own SQLite file."""
 import re
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
 LANGUAGES = ("Hindi", "Marathi", "Gujarati", "English")
+FILE = ContextVar("the signed-in account's file")  # set for each request; reading without it is an error on purpose
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS steps (
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS counts (
     at TEXT NOT NULL,     -- when this count was given
     PRIMARY KEY (order_id, step_id)
 );
+CREATE TABLE IF NOT EXISTS stopped (phone TEXT PRIMARY KEY, at TEXT NOT NULL);  -- outlives the person's row
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -47,9 +49,14 @@ class Invalid(ValueError):
     """A problem the owner can fix. The message is shown to them as it is."""
 
 
+class Unsure(Invalid):
+    """The owner has to confirm this first."""
+
+
 @contextmanager
 def connect():
-    con = sqlite3.connect(os.environ.get("ATKA_DB", "atka.db"))
+    FILE.get().parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(FILE.get())
     con.row_factory = sqlite3.Row
     try:
         con.execute("PRAGMA foreign_keys = ON")
@@ -134,33 +141,40 @@ def step_id(con, name):
 
 
 def add_people(people, consent):
-    """Saves everyone who can be saved. Returns the rest, each with its problem."""
+    """Saves everyone who can be saved. Returns the rest, each with its problem.
+
+    A yes for the whole list never covers someone who asked us to stop. They have to say yes themselves.
+    """
     rows = check(people, phones())
     with connect() as con:
+        stopped = {row["phone"] for row in con.execute("SELECT phone FROM stopped")}
         for p in rows:
             if not p["problem"]:
                 con.execute(
                     "INSERT INTO workers (name, phone, language, step_id, task, consent_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    (p["name"], p["phone"], p["language"], step_id(con, p["step"]), p["task"], now() if consent else None))
+                    (p["name"], p["phone"], p["language"], step_id(con, p["step"]), p["task"], now() if consent and p["phone"] not in stopped else None))
     return [p for p in rows if p["problem"]]
 
 
 def change_person(person_id, person, consent):
-    """consent records a new yes. It is needed before the first call, and again after calls were stopped."""
+    """consent records a new yes. It is needed before the first call, after calls were stopped, and for a new number."""
     p = clean(person)
     owner_of = {q["phone"]: q["name"] for q in list_people() if q["id"] != person_id}
     if p["phone"] in owner_of:
         raise Invalid(f"{owner_of[p['phone']]} already has this number.")
     with connect() as con:
+        con.execute("UPDATE workers SET consent_at = NULL WHERE id = ? AND phone <> ?", (person_id, p["phone"]))
         con.execute("UPDATE workers SET name = ?, phone = ?, language = ?, step_id = ?, task = ? WHERE id = ?",
                     (p["name"], p["phone"], p["language"], step_id(con, p["step"]), p["task"], person_id))
         if consent:
             con.execute("UPDATE workers SET consent_at = ?, stopped_at = NULL WHERE id = ?", (now(), person_id))
+            con.execute("DELETE FROM stopped WHERE phone = ?", (p["phone"],))
 
 
 def stop_person(person_id):
     with connect() as con:
         con.execute("UPDATE workers SET stopped_at = ? WHERE id = ?", (now(), person_id))
+        con.execute("INSERT OR REPLACE INTO stopped SELECT phone, ? FROM workers WHERE id = ?", (now(), person_id))
 
 
 def delete_person(person_id):
@@ -174,11 +188,15 @@ def get_process():
     with connect() as con:
         steps = [row["name"] for row in con.execute("SELECT name FROM steps ORDER BY position")]
         flow = con.execute("SELECT value FROM settings WHERE key = 'flow'").fetchone()
-    return {"steps": steps, "flow": not flow or flow["value"] == "yes"}
+    # Until the owner has said so, never claim that one step holds up the next.
+    return {"steps": steps, "flow": bool(flow) and flow["value"] == "yes"}
 
 
-def save_process(steps, flow):
-    """steps: dicts with name and was, the name it had before. Renaming keeps its people."""
+def save_process(steps, flow, sure=False):
+    """steps: dicts with name and was, the name it had before. Renaming keeps its people and counts.
+
+    sure: the owner has seen what removing a step would undo.
+    """
     names = [tidy(step.get("name")) for step in steps]
     if not names:
         raise Invalid("Add at least one step.")
@@ -195,6 +213,12 @@ def save_process(steps, flow):
                 con.execute("UPDATE steps SET name = ?, position = ? WHERE id = ?", (name, position, known))
             else:
                 con.execute("INSERT INTO steps (name, position) VALUES (?, ?)", (name, position))
+        lost = [f"{name} has {what}" for old in ids.values() for name, what in con.execute(
+            "SELECT steps.name, CASE WHEN people = 1 THEN '1 person' WHEN people THEN people || ' people' ELSE 'counts' END FROM steps,"
+            " (SELECT count(*) AS people FROM workers WHERE step_id = ?1), (SELECT count(*) AS counts FROM counts WHERE step_id = ?1)"
+            " WHERE steps.id = ?1 AND (people OR counts)", (old,))]
+        if lost and not sure:
+            raise Unsure(f"{', '.join(lost)}. People stay on your team without a step, and counts for that step are deleted. Save anyway?")
         con.executemany("DELETE FROM steps WHERE id = ?", [(old,) for old in ids.values()])
         con.execute("INSERT OR REPLACE INTO settings VALUES ('flow', ?)", ("yes" if flow else "no",))
 

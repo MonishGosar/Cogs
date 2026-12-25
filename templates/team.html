@@ -17,11 +17,19 @@
       <button class="quiet" type="button" id="by-hand">Add one by hand</button>
       <label class="quiet file">Choose a CSV file<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
     </div>
+    {% if me %}
+    <div class="sheet">
+      {% if apps.drive.on %}
+      <label for="link">Or paste the link of a Google Sheet</label>
+      <div class="do"><input id="link" type="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/..."><button class="button line" type="button" id="sheet">Read the sheet</button></div>
+      {% elif apps.drive.ready %}<p>Or <a href="/auth/start/drive">connect Google Drive</a> to read a Google Sheet.</p>{% endif %}
+    </div>
+    {% endif %}
     <p class="problem" id="read-problem" role="alert" hidden></p>
     <div id="checked" hidden>
       <h2 id="count" aria-live="polite"></h2>
       <ol class="found" id="found"></ol>
-      <label class="tick"><input type="checkbox" id="consent"> <span>Everyone on this list has agreed to get AI calls.</span></label>
+      <label class="tick"><input type="checkbox" id="consent"> <span>Everyone on this list has agreed to get AI calls, and knows that the calls are recorded.</span></label>
       <p class="aside">Haven't asked them yet? Leave this empty. They'll be saved as “Waiting for a yes” and won't be called.</p>
       <p class="problem" id="save-problem" role="alert" hidden></p>
       <button class="button" type="button" id="save"></button>
@@ -63,7 +71,7 @@
 <template id="edit">
   <form novalidate>
     {{ parts.fields() }}
-    <label class="tick"><input type="checkbox" name="consent"> <span>This person has agreed to get AI calls.</span></label>
+    <label class="tick"><input type="checkbox" name="consent"> <span>This person has agreed to get AI calls, and knows that the calls are recorded.</span></label>
     <p class="problem" role="alert" hidden></p>
     <div class="do">
       <button class="button line" type="submit">Save changes</button>

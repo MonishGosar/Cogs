@@ -1,21 +1,27 @@
 """The web app. Run: uvicorn app:app --reload
 
-Without the owner's cookie every page shows a made-up factory, and nothing can be saved or called.
+Until someone signs in, every page shows a made-up factory, and nothing can be saved or called.
 """
 import hashlib
 import hmac
 import os
 import time
 from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import connectors
 import db
 import demo
 import people
+import sarvam
+import signin
 import today
 from settings import load_env
 
@@ -29,38 +35,169 @@ templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, lan
 
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
 CANNOT_CALL = "Real phone calls aren't connected yet."
+LARGEST = 1_000_000  # bytes in one request
 
 
 # --- Who is looking -------------------------------------------------------
 
-def owner_token():
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    """Changes must come from our own pages, and stay small."""
+    if request.method not in ("GET", "HEAD"):
+        origin, size = request.headers.get("origin"), request.headers.get("content-length", "0")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"message": "Open this from the app itself."}, 403)
+        if "transfer-encoding" in request.headers or not size.isdigit() or int(size) > LARGEST:
+            return JSONResponse({"message": "That is too large."}, 413)
+    response = await call_next(request)
+    response.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
+    if not request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def account(request):
+    """Who is signed in, or None for a stranger. It also points the database at their own file."""
+    if "business" in request.cookies:  # looking at a sample hides the real factory
+        return None
+    found = signin.current(request.cookies.get("session")) or key_holder(request)
+    if found:
+        db.FILE.set(found["file"])
+    return found
+
+
+def is_owner(request):
+    return account(request) is not None
+
+
+def owner_only(request):
+    found = account(request)
+    if not found:
+        raise HTTPException(403, SAMPLE_ONLY)
+    return found
+
+
+def key_token():
     key = os.environ.get("OWNER_KEY", "")
     return hashlib.sha256(key.encode()).hexdigest() if key else None
 
 
-def is_owner(request):
-    """Opening a sample hides the owner's team until they open their private link again."""
-    token = owner_token()
-    if not token or "business" in request.cookies:
-        return False
-    return hmac.compare_digest(request.cookies.get("owner", "").encode(), token.encode())
-
-
-def owner_only(request):
-    if not is_owner(request):
-        raise HTTPException(403, SAMPLE_ONLY)
+def key_holder(request):
+    """The private link: a way in for one owner when Google sign-in is not set up."""
+    token = key_token()
+    if token and hmac.compare_digest(request.cookies.get("owner", "").encode(), token.encode()):
+        return {"id": "owner", "email": "", "name": "", "file": Path(os.environ.get("ATKA_DB", "atka.db"))}
 
 
 @app.get("/owner/{key}")
 def owner_link(key: str, request: Request):
-    """The private link. Opened once; the cookie remembers."""
-    token = owner_token()
+    token = key_token()
     if not token or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), token):
         raise HTTPException(404)
     response = RedirectResponse("/today", status_code=303)
     remember(response, request, "owner", token, days=365)
     response.delete_cookie("business")
     return response
+
+
+@app.get("/mine")
+def leave_sample(request: Request):
+    """From a sample back to the owner's own factory."""
+    known = "session" in request.cookies or "owner" in request.cookies
+    response = RedirectResponse("/today" if known else "/sign-in", status_code=303)
+    response.delete_cookie("business")
+    return response
+
+
+# --- Signing in and connecting --------------------------------------------
+
+@app.get("/sign-in")
+def sign_in_page(request: Request):
+    return page(request, "sign-in", "signin", ready=signin.ready("google"), problem="")
+
+
+@app.get("/auth/start/{what}")
+def start(what: str, request: Request):
+    """what: "google" to sign in, or the name of an app to connect."""
+    if what != "google" and what not in connectors.APPS:
+        raise HTTPException(404)
+    if what != "google" and not is_owner(request):
+        return RedirectResponse("/sign-in", status_code=303)
+    app_ = connectors.APPS.get(what, {"provider": "google", "scope": "openid email profile"})
+    home = os.environ.get("PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+    where, state = signin.begin(app_["provider"], app_["scope"], what, f"{home}/auth/callback/{app_['provider']}")
+    response = RedirectResponse(where, status_code=303)
+    remember(response, request, "asking", state)
+    return response
+
+
+@app.get("/auth/callback/{provider}")
+def finish(provider: str, request: Request, state: str = "", code: str = ""):
+    if provider not in signin.PROVIDERS:
+        raise HTTPException(404)
+    asked, token = signin.finish(provider, state, request.cookies.get("asking"), code)
+    if asked["purpose"] == "google":
+        response = RedirectResponse("/today", status_code=303)
+        remember(response, request, "session", signin.sign_in(signin.person(token, asked)), days=30)
+        response.delete_cookie("business")
+    else:
+        connectors.keep(owner_only(request)["id"], asked["purpose"], token)
+        response = RedirectResponse(connectors.APPS[asked["purpose"]]["then"], status_code=303)
+    response.delete_cookie("asking")
+    return response
+
+
+@app.post("/sign-out")
+def sign_out(request: Request):
+    found = account(request)
+    if found:
+        connectors.forget(found["id"])
+    signin.sign_out(request.cookies.get("session"))
+    response = RedirectResponse("/", status_code=303)
+    for name in ("session", "owner"):
+        response.delete_cookie(name)
+    return response
+
+
+@app.get("/apps")
+def apps_page(request: Request):
+    return page(request, "apps", apps=links(request))
+
+
+def links(request):
+    """Every app with whether it is set up on this server and connected right now."""
+    me = account(request)
+    return {name: {**app_, "ready": signin.ready(app_["provider"]), "on": bool(me and connectors.connected(me["id"], name))}
+            for name, app_ in connectors.APPS.items()}
+
+
+@app.post("/api/apps/{name}/disconnect")
+def disconnect(name: str, request: Request):
+    connectors.forget(owner_only(request)["id"], name)
+    return {"ok": True}
+
+
+@app.post("/api/apps/drive/people")
+def people_from_sheet(request: Request, link: str = Body(embed=True, max_length=2000)):
+    """Reads a sheet into the same rows as a pasted list. Saves nothing."""
+    text = connectors.sheet(owner_only(request)["id"], link)
+    return {"people": db.check(people.read(text, db.get_process()["steps"]), db.phones())}
+
+
+@app.post("/api/apps/{name}/orders")
+def orders_from_email(name: str, request: Request):
+    """Orders that seem to be in recent emails. Saves nothing: the owner adds each one."""
+    me = owner_only(request)
+    if name not in ("gmail", "outlook"):
+        raise HTTPException(404)
+    mails = connectors.emails(me["id"], name)
+    return {"orders": sarvam.orders_in(sarvam.connect(), mails, datetime.now(db.IST).date()), "read": len(mails)}
+
+
+@app.post("/api/apps/notion/summary")
+def summary_to_notion(request: Request):
+    me, view = owner_only(request), current(request)
+    return {"url": connectors.save_summary(me["id"], f"{datetime.now(db.IST):%d %B %Y}, {view['time']}", today.summary(view))}
 
 
 @app.get("/sample/{business}")
@@ -86,7 +223,7 @@ def forget_round(response):
 # --- Pages ----------------------------------------------------------------
 
 def page(request, name, template=None, **data):
-    return templates.TemplateResponse(request, f"{template or name}.html", {"page": name, **data})
+    return templates.TemplateResponse(request, f"{template or name}.html", {"page": name, "me": account(request), **data})
 
 
 @app.get("/")
@@ -104,14 +241,14 @@ def today_page(request: Request):
 @app.get("/orders")
 def orders_page(request: Request):
     """How far each order is, step by step."""
-    return page(request, "orders", "screen", view=current(request))
+    return page(request, "orders", "screen", view=current(request), apps=links(request))
 
 
 @app.get("/team")
 def team_page(request: Request):
     team, process = setup(request)
     return page(request, "team", sample=not is_owner(request), team=today.by_step(process["steps"], team),
-                size=len(team), steps=process["steps"])
+                size=len(team), steps=process["steps"], apps=links(request))
 
 
 @app.get("/steps")
@@ -234,9 +371,9 @@ def delete_person(person_id: int, request: Request):
 
 
 @app.put("/api/steps")
-def save_steps(request: Request, steps: list[dict] = Body(max_length=50), flow: bool = Body()):
+def save_steps(request: Request, steps: list[dict] = Body(max_length=50), flow: bool = Body(), sure: bool = Body(False)):
     owner_only(request)
-    db.save_process(steps, flow)
+    db.save_process(steps, flow, sure)
     return {"ok": True}
 
 
@@ -263,7 +400,27 @@ def delete_order(order_id: int, request: Request):
 
 @app.exception_handler(db.Invalid)
 def show_invalid(request: Request, error: db.Invalid):
-    return JSONResponse({"message": str(error)}, 422)
+    return JSONResponse({"message": str(error), "unsure": isinstance(error, db.Unsure)}, 422)
+
+
+@app.exception_handler(RequestValidationError)
+def show_unreadable(request: Request, error: RequestValidationError):
+    return JSONResponse({"message": "Something is missing or too long. Check it and try again."}, 422)
+
+
+@app.exception_handler(signin.Refused)
+def show_refused(request: Request, error: signin.Refused):
+    """On a page the person sees the message with a way forward. A script gets it as data."""
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"message": str(error)}, 409)
+    response = page(request, "sign-in", "signin", ready=signin.ready("google"), problem=str(error))
+    response.status_code = 400
+    return response
+
+
+@app.exception_handler(sarvam.Trouble)
+def show_trouble(request: Request, error: sarvam.Trouble):
+    return JSONResponse({"message": str(error)}, 503)
 
 
 @app.exception_handler(HTTPException)

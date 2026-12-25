@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Connected apps | {{ brand }}{% endblock %}
+{% block body %}
+<header class="wide plain">
+  {{ parts.nav(page, not me) }}
+  <h1>{{ parts.lines(["Connected apps."]) }}</h1>
+</header>
+<main class="wide">
+  <ul class="rows apps">
+    {% for name, app in apps.items() %}
+    <li class="row">
+      <span><b>{{ app.title }}</b> <span class="said">{{ app.does }}</span></span>
+      <span class="do">
+        {% if not app.ready %}<span class="aside">Not set up on this server yet</span>
+        {% elif not app.on %}<a class="button line" href="/auth/start/{{ name }}">Connect</a>
+        {% else %}
+        {% if name == "notion" %}<button class="button line" type="button" data-do="summary">Save today's summary</button>
+        {% else %}<a class="button line" href="{{ app.then }}">Use it</a>{% endif %}
+        <button class="quiet" type="button" data-do="disconnect" data-name="{{ name }}">Disconnect</button>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="problem" id="problem" role="alert" hidden></p>
+  <p class="aside">A connection lasts up to an hour, and we never save it. We read only what you ask for, when you ask for it.</p>
+  {% if not me %}<p><a href="/mine">Sign in to connect your apps</a></p>{% endif %}
+</main>
+{% endblock %}
+{% block script %}<script src="/static/apps.js"></script>{% endblock %}

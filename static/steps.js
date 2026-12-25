@@ -37,25 +37,25 @@ list.onclick = (event) => {
   else if (what) event.target.focus();
 };
 
-form.onsubmit = async (event) => {
-  event.preventDefault();
+form.onsubmit = (event) => { event.preventDefault(); save(false); };
+
+async function save(sure) {
   const steps = [...list.children].map((row) => ({ name: row.querySelector("input").value, was: row.dataset.was }));
-  const kept = new Set(steps.flatMap((step) => [step.was, step.name.trim()]));
-  const loose = [...before].filter(([name, size]) => size && !kept.has(name));
-  if (loose.length && !confirm(`${loose.map(([name, size]) => `${name} has ${size === 1 ? "1 person" : `${size} people`}`).join(", ")}. They stay on your team without a step. Save anyway?`)) return;
   let message = "No internet right now. Please try again.";
   problem.hidden = true;
   try {
     const answer = await fetch("/api/steps", {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ steps, flow: form.flow.value === "yes" }),
+      body: JSON.stringify({ steps, flow: form.flow.value === "yes", sure }),
     });
     if (answer.ok) { location.href = "/team"; return; }
-    message = (await answer.json()).message || "That's too many steps. Keep it to 50.";
+    const data = await answer.json();
+    if (data.unsure) { if (confirm(data.message)) save(true); return; }
+    message = data.message;
   } catch { /* the message above already says it */ }
   problem.textContent = message;
   problem.hidden = false;
-};
+}
 
 if (!list.children.length) add();
 draw();

@@ -64,6 +64,10 @@ $("read").onclick = async () => {
     $("read-problem").hidden = false;
   }
 };
+if ($("sheet")) $("sheet").onclick = async () => {
+  const data = await ask("/api/apps/drive/people", "POST", { link: $("link").value }, $("read-problem"));
+  if (data) show(data.people);
+};
 $("by-hand").onclick = () => {
   $("found").append($("row").content.cloneNode(true));
   count();

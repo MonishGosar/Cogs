@@ -32,6 +32,15 @@ def test_a_whatsapp_message():
     assert found[0]["task"] == "loom"
 
 
+@pytest.mark.parametrize("titles, row", [
+    ("Emp ID,Worker name,Contractor name,Mobile", "7,Suresh,Mahesh & Co,9876543210"), ("Serial No,Workman,Father name,Mob", "1,Suresh,Ramlal,9876543210"),
+    ("Token number,Name,Contact number", "44,Suresh,9876543210"), ("Contact No,Name", "9876543210,Suresh"),
+])
+def test_titles_from_real_plant_lists(titles, row):
+    [person] = read(f"{titles}\n{row}")
+    assert (person["name"], person["phone"]) == ("Suresh", "9876543210")
+
+
 def test_a_title_row_can_bring_steps_we_do_not_have_yet():
     assert read("Name,Phone,Team\nAnu,9876543210,Dyeing")[0]["step"] == "Dyeing"
 

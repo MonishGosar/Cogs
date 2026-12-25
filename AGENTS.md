@@ -1,8 +1,10 @@
 # Atka?
 
-For small factories: rolling mills, machine shops, foundries, fabrication units. An AI phones each worker in their language, asks "Kuch atka hai kya?" (is anything stuck?), asks once more when the answer is vague, and shows the owner only the people who need help.
+A follow-up assistant for small factories. It phones the person who answers for each step of an order, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
 
 Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on 30 Dec 2026, so 29 Dec is the last full day.
+
+**Next, before any new screen: one real call, end to end.** Browser call, transcript, Prism, card. Then the voice-note test with real people.
 
 `ATKA_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
 
@@ -15,24 +17,34 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Run it
 
-- `uvicorn app:app --reload`, then open http://localhost:8000.
-- `/` explains the product. `/today` is who needs a call, `/process` is where the work is stuck, `/team` is the people, `/steps` is how the work runs.
-- Without the owner's cookie, every screen shows a made-up factory. `/sample/steel`, `/sample/machine` and `/sample/maintenance` switch it.
-- To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. Opening a sample hides your team until you open that link again.
+- `uvicorn app:app --reload`, then open http://localhost:8000. If a change to a `.py` file does not show, restart it.
+- `/` explains the product. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps.
+- Until someone signs in, every screen shows a made-up factory. `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
+- `.env.example` lists every setting. Without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
+- `python listen.py` runs real voice notes from `recordings/` through Sarvam and prints what the owner would see. It needs only `SARVAM_API_KEY`.
 - `pytest` before every commit.
 
-## How the screens decide
+## How it decides
 
-- `today.py` turns people into the headlines, the order, the steps and the warmth at the top of the page. Templates only draw what they are given, so new rules go in `today.py` with a test.
-- `templates/_parts.html` draws the Today list and the Process line for both the app and the landing page, so the landing page always shows the real screens.
-- `static/live.js` fetches the same page again and swaps in what changed. There is no second copy of the drawing code.
-- `demo.py` works out a visitor's sample round from their own cookie. It stores nothing and never reads the database.
-- **One dark button per screen**, on the first person who needs a call.
-- **Numbers in headlines are words** ("One person is stuck"), because the headline font's "1" reads as an "l".
-- "Everyone is fine" appears only when everyone was reached and nobody is stuck or unclear.
-- **The Process line breaks** only after a step where someone is stuck, and only when work passes in order. Departments sit side by side with no line.
-- **Only someone who is stuck is shown in full.** Everyone else is a name and one word that opens.
-- A person's story shows what they said, never counts compared across days. That would be scoring.
+- `today.py` holds every rule about orders, promises, follow-ups and headlines. Templates only draw what they are given, so new rules go there with a test.
+- **The AI chases first.** The owner is told when a promise moves to another day, moves twice, lands after the due date, or was never made; after two calls without a clear answer; and at once for danger.
+- **Late** is plain arithmetic: the pace so far against the due date. Name the first late step, because the ones after it only wait.
+- **Two counts clash** only if both are equally fresh. An older count is out of date, not wrong.
+- `judge.py` turns a finished call into a status. "Fine" has to be earned, and a hint of danger or a temporary fix is never fine.
+- `sarvam.py` is the only file that talks to Sarvam. It drops any number, name or time the words do not support.
+- Headlines say what people reported, never that all is well. People who were not called are counted out loud.
+- The owner's screen states facts. It never says that a worker first said something else.
+- `templates/_parts.html` draws the screens for the app and the landing page, so the landing page always shows the real ones.
+- `demo.py` plays the sample from the visitor's cookie. It stores nothing. Never present it as a test result.
+- **One dark button per screen**, on the first thing that needs the owner. **Numbers in headlines are words**, because the headline font's "1" reads as an "l".
+
+## Accounts and connected apps
+
+- `signin.py`: Google sign-in, sessions, and one database file per account in `data/`. `db.FILE` is set for each request by `account()`. Reading the database without it is an error on purpose.
+- `connectors.py`: Google Drive (people from a Sheet), Gmail and Outlook (find orders), Notion (save today's summary). Each asks for the smallest permission that does its one job.
+- Permissions for other apps stay in memory, for an hour at most. Never write them to disk or a log.
+- Anything read from an email or a sheet is a suggestion. The owner adds it by hand.
+- Anyone can sign in, so signing in must never be enough to spend money. When calls are built, only accounts named in the environment may place them.
 
 ## The look
 
@@ -42,10 +54,10 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Any kind of factory
 
-- A factory is a list of steps plus one answer: does work pass from one step to the next? Each person belongs to one step, or none yet.
-- `people.py` reads a list pasted from Excel, WhatsApp or a CSV, in any column order. It saves nothing. Every row is shown to the owner before it is saved, and rows with a problem come back with the reason.
-- A step name in the list that we don't know becomes a new step.
-- People who have not agreed yet are saved with an empty `consent_at` and shown as "Waiting for a yes".
+- A factory is a list of steps, its orders, and one answer: does work pass from one step to the next? Until the owner has answered, assume it does not.
+- One person per step is enough, such as the supervisor or an outside workshop.
+- `people.py` reads a list from Excel, WhatsApp, a CSV or a Google Sheet, in any column order. Every row is shown before it is saved.
+- People who have not agreed are saved with an empty `consent_at`. A yes belongs to one phone number. Asking to stop outlives being deleted.
 
 ## Words
 
@@ -63,7 +75,8 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **Consent first.** Only people with `consent_at` set and `stopped_at` empty get called, between 9 am and 8 pm, with at most one retry per round.
 - **Unsure means `unclear`.** A Prism error, an empty transcript or a short call becomes `unclear`. `fine` has to be earned by evidence.
 - **Help, not surveillance.** Leave out scores, rankings, attendance and location. "No answer" is grey, because not answering is not a fault.
-- **The public link is demo mode.** Placing a real call needs `OWNER_KEY`.
+- **The public link never rings a phone.** Strangers see samples. Real calls need an account we have allowed.
+- **Tell people the call is recorded**, in the greeting and where they agree to it.
 
 ## Sarvam AI
 

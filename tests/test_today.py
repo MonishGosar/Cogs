@@ -73,6 +73,17 @@ def test_no_clear_answer_is_tried_once_more_then_handed_over(status):
     assert "twice" in view(item(status, tries=2))["needs"][0]["why"]
 
 
+@pytest.mark.parametrize("status", [None, "", "great"])
+def test_a_status_we_do_not_know_is_never_good_news(status):
+    assert not view(item(status))["well"] and view(item(status))["following"]
+
+
+def test_the_summary_says_the_same_as_the_screen():
+    lines = today.summary(view(stuck(by=None), item("no_answer", id=2), orders=[order(Cutting=(600, MON, NOW))]))
+    assert lines[0].startswith("One thing needs you.") and "Nobody has said when" in lines[1] and "Calling again at 1:15 pm" in lines[2]
+    assert "Cutting finishes on Sunday" in lines[3] and "600 of 1,000" in lines[3]
+
+
 def test_sorting_it_out_calms_everything():
     v = view(stuck(by=None) | {"sorted": True})
     assert not v["needs"] and not v["following"] and v["heat"] == 0
@@ -140,15 +151,17 @@ def test_teams_side_by_side_are_never_compared():
 
 # --- Headlines never claim too much ---
 
-def test_on_track_only_when_everyone_was_reached_and_nothing_is_late():
-    assert view(item())["headline"] == ["Everything is on track."]
+def test_a_calm_headline_only_when_everyone_was_reached_and_nothing_is_late():
+    assert view(item())["headline"] == ["Nobody reported a problem."]
+    assert view(item(), item(state="none", id=2), item(state="waiting", id=3))["headline"] == ["Nobody reported a problem so far.", "Two people were not called."]
     assert view(item(), item("no_answer", id=2))["headline"][0] == "Nothing needs you right now."
     assert view(item(), orders=[order(Cutting=(600, MON, NOW))])["headline"] == ["One order may be late."]
 
 
 def test_while_calls_are_running():
     assert view(item(), item(state="calling", id=2))["headline"] == ["Calling one person."]
-    assert view(stuck(by=None), item(state="queued", id=2))["headline"] == ["One thing needs you.", "Calling one person."]
+    assert view(stuck(by=None), item(state="calling", id=2), item(state="queued", id=3))["headline"] == ["One thing needs you.", "Calling one person."]
+    assert view(item(state="processing"))["headline"] == ["Reading the answers."]
 
 
 def test_before_the_first_call():

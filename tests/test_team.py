@@ -71,6 +71,26 @@ def test_stopped_people_leave_today_and_need_a_new_yes(owner):
     assert team()["Asha"]["stopped_at"] is None
 
 
+def test_a_yes_belongs_to_one_phone_number(owner):
+    add(owner)
+    url = f"/api/people/{team()['Asha']['id']}"
+    owner.put(url, json={**ASHA, "task": "Labels"})
+    assert team()["Asha"]["consent_at"]
+    owner.put(url, json={**ASHA, "phone": "9876543219"})
+    assert team()["Asha"]["consent_at"] is None
+
+
+def test_asking_to_stop_outlives_being_deleted(owner):
+    add(owner)
+    url = f"/api/people/{team()['Asha']['id']}"
+    owner.post(f"{url}/stop")
+    owner.delete(url)
+    add(owner)  # the whole list is ticked as agreed, but this person asked us to stop
+    assert team()["Asha"]["consent_at"] is None
+    owner.put(f"/api/people/{team()['Asha']['id']}", json={**ASHA, "consent": True})
+    assert team()["Asha"]["consent_at"]
+
+
 def test_changing_to_a_number_someone_else_has_is_refused(owner):
     add(owner, {}, {"name": "Bina", "phone": "9876543211"})
     answer = owner.put(f"/api/people/{team()['Bina']['id']}", json={**ASHA, "name": "Bina"})
@@ -88,7 +108,7 @@ def test_delete(owner):
 def test_steps_come_from_the_list_when_none_are_set_up(owner):
     add(owner, {"step": "Cutting"}, {"name": "Bina", "phone": "9876543211", "step": "packing"},
         {"name": "Chitra", "phone": "9876543212", "step": "PACKING"}, {"name": "Dev", "phone": "9876543213", "step": ""})
-    assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": True}
+    assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": False}  # nobody said the order is right
     assert team()["Chitra"]["step"] == "packing" and team()["Dev"]["step"] == ""
     page = owner.get("/team").text
     assert page.index("<h2>Cutting") < page.index("<h2>packing") < page.index("<h2>No step yet")
@@ -107,7 +127,10 @@ def test_reorder_and_rename_keep_people(owner):
 def test_removing_a_step_keeps_its_people(owner):
     steps(owner, "Cutting", "Packing")
     add(owner)
-    steps(owner, ("Cutting", "Cutting"))
+    asked = steps(owner, ("Cutting", "Cutting"))
+    assert asked.status_code == 422 and asked.json()["unsure"] and "Packing has 1 person" in asked.json()["message"]
+    assert team()["Asha"]["step"] == "Packing"
+    owner.put("/api/steps", json={"steps": [{"was": "Cutting", "name": "Cutting"}], "flow": True, "sure": True})
     assert team()["Asha"]["step"] == ""
 
 

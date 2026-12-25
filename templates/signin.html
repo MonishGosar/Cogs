@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Sign in | {{ brand }}{% endblock %}
+{% block body %}
+<header class="wide plain">
+  <nav class="topline"><a class="name" href="/">{{ brand }}</a></nav>
+  <h1>{{ parts.lines(["Sign in to set up your factory."]) }}</h1>
+</header>
+<main class="wide signin">
+  {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+  {% if ready %}
+  <a class="button" href="/auth/start/google">Continue with Google</a>
+  <p class="aside">We ask Google only for your name and email address. Your factory's data is kept apart from everyone else's.</p>
+  {% else %}
+  <p>Google sign-in isn't set up on this server yet.</p>
+  {% endif %}
+  <p><a href="/sample/jewellery">Try the demo without signing in</a></p>
+</main>
+{% endblock %}

@@ -11,10 +11,11 @@ MOST = 500  # people in one paste
 TITLES = {
     "step": {"step", "team", "department", "dept", "site", "group", "section", "area"},
     "task": {"task", "work", "job", "role"},
-    "language": {"language"},
-    "name": {"name", "worker", "employee"},
-    "phone": {"phone", "mobile", "number", "contact", "whatsapp"},
+    "language": {"language", "lang"},
+    "name": {"name", "worker", "employee", "workman"},
+    "phone": {"phone", "mobile", "mob", "cell", "contact", "whatsapp", "number"},
 }
+OTHERS = {"contractor", "father", "husband", "supervisor", "id", "code", "token", "serial", "sr", "salary", "account"}  # not the worker's own name or phone
 PHONE = re.compile(r"\+?\d[\d\s\-().]{5,16}\d")
 
 
@@ -43,6 +44,8 @@ def titles(row):
     columns = {}
     for i, cell in enumerate(row):
         words = set(re.findall(r"[a-z]+", cell.casefold()))
+        if words & OTHERS:
+            continue
         for key, known in TITLES.items():
             if words & known and key not in columns:
                 columns[key] = i

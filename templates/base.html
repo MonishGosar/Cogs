@@ -20,6 +20,11 @@
   <p>This is a made-up factory, so no one gets a real call. Try another one:
     {% for key, shop in businesses.items() %}<a href="/sample/{{ key }}?view={{ page }}">{{ shop.name }}</a>{{ ", " if not loop.last else "." }}{% endfor %}</p>
   <p><a href="/">What is {{ brand }}?</a></p>
+  <p><a href="/mine">Set up your own factory</a></p>
+  {% elif me %}
+  <form class="account" method="post" action="/sign-out">
+    {% if me.email %}Signed in as {{ me.email }}.{% endif %} <a href="/apps">Connected apps</a> <button class="quiet" type="submit">Sign out</button>
+  </form>
   {% endif %}
   <p>Built with Sarvam</p>
 </footer>

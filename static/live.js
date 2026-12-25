@@ -12,6 +12,7 @@ async function refresh() {
     const answer = await fetch(location.pathname);
     if (!answer.ok) throw new Error(answer.status);
     const fresh = new DOMParser().parseFromString(await answer.text(), "text/html");
+    if (fresh.getElementById("dock").dataset.sample !== $("dock").dataset.sample) { location.reload(); return; }  // signed in or out elsewhere
     for (const id of PARTS) swap(id, fresh.getElementById(id));
     $("dock").dataset.running = fresh.getElementById("dock").dataset.running;
     $("sky").style.cssText = fresh.getElementById("sky").style.cssText;
@@ -88,6 +89,24 @@ const DO = {
     toast(`${name} is marked as sorted.`, () => { $("toast").hidden = true; send(`/api/calls/${id}/sorted`, { value: false }); });
   },
 };
+DO.unsort = ({ id }) => send(`/api/calls/${id}/sorted`, { value: false });
+DO.mail = async ({ name }) => {
+  $("mail").textContent = "Reading your recent emails...";
+  try {
+    const answer = await fetch(`/api/apps/${name}/orders`, { method: "POST" });
+    const data = await answer.json();
+    if (!answer.ok) { $("mail").textContent = data.message; return; }
+    $("mail").textContent = data.orders.length ? "" : `No new orders in ${data.read} recent emails.`;
+    for (const order of data.orders) {
+      const form = $("mail-order").content.cloneNode(true).firstElementChild;
+      form.querySelector(".from").textContent = `${order.sender}: ${order.subject}`;
+      for (const key of ["target", "what", "due"]) form.elements[key].value = order[key];
+      $("mail").append(form);
+    }
+  } catch {
+    $("mail").textContent = "No internet right now. Please try again.";
+  }
+};
 DO.remove = async ({ id, name }) => {
   if (!confirm(`Remove ${name}? Its counts are deleted too, and this can't be undone.`)) return;
   try {
@@ -98,8 +117,9 @@ DO.remove = async ({ id, name }) => {
   }
 };
 document.addEventListener("submit", async (event) => {
-  event.preventDefault();
   const form = event.target;
+  if (!form.dataset.url) return;
+  event.preventDefault();
   const problem = form.querySelector(".problem");
   let message = "No internet right now. Please try again.";
   problem.hidden = true;
@@ -108,7 +128,10 @@ document.addEventListener("submit", async (event) => {
       method: form.dataset.method, headers: { "Content-Type": "application/json" },
       body: JSON.stringify(Object.fromEntries(new FormData(form))),
     });
-    if (answer.ok) { location.reload(); return; }
+    if (answer.ok) {
+      if (form.closest("#mail")) { form.remove(); refresh(); } else location.reload();
+      return;
+    }
     message = (await answer.json()).message;
   } catch { /* the message above already says it */ }
   problem.textContent = message;
