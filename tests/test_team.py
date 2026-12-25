@@ -69,7 +69,7 @@ def test_delete(owner):
 def test_strangers_see_only_the_sample_and_change_nothing(owner, visitor):
     add(owner)
     worker = db.list_workers()[0]["id"]
-    for page in ("/", "/team", "/api/today"):
+    for page in ("/aaj", "/team", "/api/today"):
         assert "Asha" not in visitor.get(page).text and "Suresh" in visitor.get(page).text
     assert add(visitor, phone="9123456780").status_code == 403
     assert visitor.post(f"/api/workers/{worker}/stop").status_code == 403
@@ -91,7 +91,7 @@ def test_without_an_owner_key_nobody_is_the_owner(visitor, monkeypatch):
 
 def test_names_are_escaped(owner):
     add(owner, name="<script>alert(1)</script>", task="</script><b>")
-    for page in ("/", "/team"):
+    for page in ("/aaj", "/team"):
         text = owner.get(page).text
         assert "<script>alert(1)" not in text and "</script><b>" not in text
 

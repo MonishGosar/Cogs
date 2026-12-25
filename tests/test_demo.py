@@ -54,4 +54,12 @@ def test_ho_gaya_and_wapas_lao(visitor):
 @pytest.mark.parametrize("value", ["abc", "nan", "inf", "-1e20", "9e99", "x.2.;", "9" * 3000])
 def test_bad_cookies_do_not_break_the_page(visitor, value):
     visitor.cookies.update({"demo_started": value, "demo_retried": value, "demo_sorted": value})
-    assert visitor.get("/").status_code == 200
+    assert visitor.get("/aaj").status_code == 200
+
+
+def test_every_link_on_the_landing_page_opens(visitor):
+    import re
+    page = visitor.get("/").text
+    links = set(re.findall(r'(?:href|src)="(/[^"]*)"', page))
+    assert "/aaj" in links
+    assert all(visitor.get(link).status_code == 200 for link in links)

@@ -15,7 +15,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Run it
 
-- `uvicorn app:app --reload`, then open http://localhost:8000. Anyone who opens it sees the sample team.
+- `uvicorn app:app --reload`, then open http://localhost:8000. `/` is the landing page, `/aaj` is the app. Without the owner's cookie, `/aaj` shows the sample team.
 - To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. A cookie remembers.
 - `pytest` before every commit.
 
@@ -26,6 +26,12 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **One dark button per screen**, on the first person who needs a call. It is the answer to "Kisko call karun?"
 - **Numbers in headlines are spoken words** ("Ek atka hai"), because the headline font's "1" reads as an "l".
 - "Sab theek" appears only when everyone was reached and nobody is stuck or unclear.
+
+## The landing page
+
+- It is in English for strangers and judges; the app stays in Hinglish.
+- Its "Where it stands today" box says what really works. Update it in the same commit that changes the answer (M2 calls, M4 test results).
+- It embeds the live `/aaj`. Show it in a private window, or the owner's cookie puts the real team on screen.
 
 ## Lines we hold
 

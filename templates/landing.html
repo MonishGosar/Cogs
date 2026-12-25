@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block lang %}en{% endblock %}
+{% block title %}Atka? It phones your team and tells you who is stuck{% endblock %}
+{% block head %}
+<meta name="description" content="Atka calls each worker in their own language, asks once more when the answer is vague, and shows the owner only who is stuck.">
+<meta property="og:title" content="Atka? It phones your team and tells you who is stuck">
+<meta property="og:description" content="It calls each worker in their own language, asks once more when the answer is vague, and shows the owner only who needs help.">
+<link rel="stylesheet" href="/static/landing.css">
+{% endblock %}
+
+{% block body %}
+<header class="sky hero">
+  <div class="wide">
+    <p class="name"><b>Atka?</b> <span>Hindi for “stuck”</span></p>
+    <div class="split">
+      <div>
+        <h1>It phones your team and tells you only who is stuck.</h1>
+        <p class="lead">Atka calls each worker in their own language. When the answer is vague, it asks once more.</p>
+        <a class="button" href="/aaj">Try the sample round</a>
+        <p class="under">The team is made up, so no phone rings.</p>
+      </div>
+      <ol class="call" aria-label="An example call with Suresh, who runs loom 2">
+        <li><b>Atka</b><p lang="hi">सुरेश जी, कुछ अटका है क्या?</p><p>Suresh ji, is anything stuck?</p></li>
+        <li><b>Suresh</b><p lang="hi">सब ठीक है।</p><p>Everything is fine.</p></li>
+        <li><b>Atka asks once more</b><p lang="hi">अभी क्या बाकी है?</p><p>What is still left to do?</p></li>
+        <li class="truth"><b>Suresh</b><p lang="hi">बेल्ट टूट गया है साहब।</p><p>The belt has snapped, sir.</p></li>
+      </ol>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="wide split">
+    <div>
+      <h2>The belt snapped at eleven. You found out at seven.</h2>
+      <p>You did phone at lunch. Suresh said “sab theek hai”, because that is what everyone says, and you still had the rest of the team to call.</p>
+      <p>Nobody was hiding anything. Nobody asked the second question.</p>
+    </div>
+    <figure class="day">
+      <div>
+        <b>Phoning everyone yourself</b>
+        <div class="bar">8 hours lost</div>
+        <p><span>11 am, belt snaps</span> <span>7 pm, you find out</span></p>
+      </div>
+      <div>
+        <b>With Atka</b>
+        <div class="bar short"></div>
+        <p>1 hour lost. Atka calls at noon, and you know.</p>
+      </div>
+      <figcaption>An example day, with the calls going out at noon.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wide split" id="try">
+    <div>
+      <h2>Try it on a made-up team</h2>
+      <ol class="steps">
+        <li>
+          <h3>Tap “Sabko call karo”</h3>
+          <p>It means “call everyone”. Your team installs nothing and fills in nothing.</p>
+        </li>
+        <li>
+          <h3>Atka calls four people at a time</h3>
+          <p>Each person hears the same question in the language they speak:</p>
+          <ul class="tongues">
+            <li lang="hi">कुछ अटका है क्या?</li>
+            <li lang="mr">काही अडकलं आहे का?</li>
+            <li lang="gu">કંઈ અટક્યું છે?</li>
+            <li>Is anything stuck?</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Look at the sky</h3>
+          <p>Blue means a calm day. Orange means someone is stuck, and that person moves to the top with one button to call them. Everyone who is fine stays folded away.</p>
+        </li>
+      </ol>
+      <a class="button line narrow-only" href="/aaj">Open the sample team</a>
+    </div>
+    <iframe class="phone" src="/aaj" title="Atka running with a made-up team" loading="lazy"></iframe>
+  </section>
+
+  <section class="wide split">
+    <div>
+      <h2>It is there to help, not to watch</h2>
+      <p>People who feel watched say “sab theek hai”, and then you learn nothing. So Atka has no attendance, no scores, no rankings and no location.</p>
+    </div>
+    <ul class="promises">
+      <li>It calls only people who said yes, between 9 am and 8 pm.</li>
+      <li>It opens every call by saying that it is an AI.</li>
+      <li>Anyone can say “don’t call me again”, and it stops.</li>
+      <li>Not picking up is shown in grey. It is not a fault.</li>
+      <li>When Atka is unsure, it says so. It never guesses that someone is fine.</li>
+    </ul>
+  </section>
+
+  <section class="wide split">
+    <div>
+      <h2>What runs it</h2>
+      <p>Atka is built on Sarvam’s models for Indian languages, for the Sarvam Year-End Hackathon.</p>
+    </div>
+    <div>
+      <dl class="parts">
+        <div><dt>Voice Agents</dt><dd>talks to each person on the phone.</dd></div>
+        <div><dt>Prism</dt><dd>reads the conversation and decides: stuck, fine or not clear.</dd></div>
+        <div><dt>Bulbul</dt><dd>speaks the day’s summary to the owner.</dd></div>
+      </dl>
+      {# Keep this true. Change it when M2 places a real call, and again when the test results are in. #}
+      <p class="status"><b>Where it stands today:</b> the screens and the sample round work. Real phone calls come next, then a test with volunteers who hide a problem. The result will go here, even if the second question does not help.</p>
+    </div>
+  </section>
+</main>
+{% endblock %}

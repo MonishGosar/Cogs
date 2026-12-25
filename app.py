@@ -46,7 +46,7 @@ def owner_link(key: str, request: Request):
     token = owner_token()
     if not token or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), token):
         raise HTTPException(404)
-    response = RedirectResponse("/", status_code=303)
+    response = RedirectResponse("/aaj", status_code=303)
     remember(response, request, "owner", token, days=365)
     return response
 
@@ -54,6 +54,14 @@ def owner_link(key: str, request: Request):
 def remember(response, request, name, value, days=1):
     response.set_cookie(name, value, max_age=days * 86400, httponly=True, samesite="lax",
                         secure=request.url.scheme == "https")
+
+
+# --- Landing --------------------------------------------------------------
+
+@app.get("/")
+def landing(request: Request):
+    """Explains Atka to a stranger. The same page for everyone; the product itself is at /aaj."""
+    return templates.TemplateResponse(request, "landing.html")
 
 
 # --- Home -----------------------------------------------------------------
@@ -85,7 +93,7 @@ def current(request):
     return owner_today() if is_owner(request) else demo.build(time.time(), **visitor_round(request))
 
 
-@app.get("/")
+@app.get("/aaj")
 def home(request: Request):
     return templates.TemplateResponse(request, "home.html", {"today": current(request)})
 

@@ -15,7 +15,7 @@ load_env()
 
 key = os.environ.get("SARVAM_API_KEY")
 if not key:
-    sys.exit("SARVAM_API_KEY is empty. Paste your key into .env and run this again.")
+    sys.exit("SARVAM_API_KEY is empty. In .env, put your key on the same line, right after the = sign. Then run this again.")
 
 client = SarvamAI(api_subscription_key=key)
 response = client.chat.completions_v2(

@@ -26,7 +26,7 @@ a { color: var(--indigo); }
 .sky {
   position: relative;
   overflow: hidden;
-  padding-block: .5rem 3.5rem;
+  padding-block: .5rem 2rem;
   background: linear-gradient(var(--peri), var(--paper));
 }
 .sky::before {
@@ -49,7 +49,7 @@ a { color: var(--indigo); }
 .plain .tag { background: var(--peri); }
 
 h1 { font: 400 clamp(2.25rem, 11vw, 3.25rem)/1.1 var(--display); letter-spacing: -.02em; text-wrap: balance; }
-.sky h1 { min-height: 3.3em; padding-top: 1rem; }
+.sky h1 { min-height: 3.3em; padding-top: .5rem; }
 .plain h1 { padding-block: 1rem 1.5rem; }
 h1 span { display: block; }
 .note { margin-top: 1rem; }
@@ -68,7 +68,7 @@ h2 { font: 600 1rem/1.5 var(--words); }
 .what { margin-top: .25rem; font-size: 1.25rem; line-height: 1.35; }
 .need { margin-top: .5rem; }
 blockquote {
-  margin-block: 1rem 1.25rem;
+  margin-block: .75rem 1rem;
   font: 400 1.375rem/1.5 "Tiro Devanagari Hindi", "Noto Sans Gujarati", var(--words);
 }
 
