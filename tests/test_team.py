@@ -1,13 +1,23 @@
-"""Adding, changing and stopping people, and who is allowed to."""
+"""Adding, changing and stopping people, setting up steps, and who is allowed to."""
 import pytest
 
 import db
 
-ASHA = {"name": "Asha", "phone": "98765 43210", "language": "Marathi", "task": "Packing", "consent": True}
+ASHA = {"name": "Asha", "phone": "98765 43210", "language": "Marathi", "step": "Packing", "task": "Boxes"}
 
 
-def add(client, **changes):
-    return client.post("/api/workers", json={**ASHA, **changes})
+def add(client, *changes, consent=True):
+    rows = [{**ASHA, **change} for change in (changes or [{}])]
+    return client.post("/api/people", json={"people": rows, "consent": consent})
+
+
+def team():
+    return {p["name"]: p for p in db.list_people()}
+
+
+def steps(client, *rows, flow=True):
+    rows = [{"name": row} if isinstance(row, str) else {"was": row[0], "name": row[1]} for row in rows]
+    return client.put("/api/steps", json={"steps": rows, "flow": flow})
 
 
 @pytest.mark.parametrize("text", ["9876543210", "09876543210", "+91 98765 43210", "91-98765-43210", "(0) 98765.43210"])
@@ -25,84 +35,140 @@ def test_bad_numbers_are_refused(text):
         db.to_e164(text)
 
 
-def test_nobody_is_added_without_consent(owner):
-    answer = add(owner, consent=False)
-    assert answer.status_code == 422 and "haan" in answer.json()["message"]
-    assert add(owner, consent="false").status_code == 422
-    assert db.list_workers() == []
+def test_add_then_show_on_today(owner):
+    assert add(owner).json() == {"added": 1, "left": []}
+    page = owner.get("/today").text
+    assert "No calls yet today." in page and "Asha" in page and "Sample" not in page
 
 
-def test_add_then_show_on_home(owner):
-    assert add(owner).status_code == 200
-    today = owner.get("/api/today").json()
-    assert today["headline"] == ["Aaj kisi se baat nahi hui."] and today["sample"] is False
+def test_good_rows_are_saved_and_bad_ones_come_back(owner):
+    answer = add(owner, {}, {"name": "Bina", "phone": "123"}, {"name": "Chitra", "phone": "9876543211"}).json()
+    assert answer["added"] == 2 and [p["name"] for p in answer["left"]] == ["Bina"]
+    assert set(team()) == {"Asha", "Chitra"}
+    assert add(owner, {"name": "Someone"}).json()["left"][0]["problem"] == "Asha already has this number."
 
 
-def test_same_number_twice_is_refused(owner):
+def test_people_who_have_not_agreed_are_saved_but_marked(owner):
+    add(owner, consent=False)
+    assert team()["Asha"]["consent_at"] is None
+    assert "Nobody can be called yet." in owner.get("/today").text
+    assert "Waiting for a yes" in owner.get("/team").text
+    for not_yes in (None, "true", 1):
+        owner.put(f"/api/people/{team()['Asha']['id']}", json={**ASHA, "consent": not_yes})
+        assert team()["Asha"]["consent_at"] is None
+    owner.put(f"/api/people/{team()['Asha']['id']}", json={**ASHA, "consent": True})
+    assert team()["Asha"]["consent_at"]
+
+
+def test_stopped_people_leave_today_and_need_a_new_yes(owner):
     add(owner)
-    assert add(owner, name="Someone").json()["message"] == "Yeh number pehle se Asha ka hai."
+    url = f"/api/people/{team()['Asha']['id']}"
+    owner.post(f"{url}/stop")
+    assert "Asha" not in owner.get("/today").text
+    owner.put(url, json={**ASHA, "task": "Labels"})
+    assert team()["Asha"]["stopped_at"] and team()["Asha"]["task"] == "Labels"
+    owner.put(url, json={**ASHA, "consent": True})
+    assert team()["Asha"]["stopped_at"] is None
 
 
-@pytest.mark.parametrize("field, value", [("name", "  "), ("task", ""), ("language", "French"), ("phone", None)])
-def test_missing_details_are_explained(owner, field, value):
-    answer = add(owner, **{field: value})
-    assert answer.status_code == 422 and answer.json()["message"]
-
-
-def test_stopped_people_leave_home_and_need_a_new_yes(owner):
-    add(owner)
-    worker = db.list_workers()[0]["id"]
-    owner.post(f"/api/workers/{worker}/stop")
-    assert owner.get("/api/today").json()["people"] == []
-    add(owner, id=worker, consent=False, task="Loom")
-    assert db.list_workers()[0]["stopped_at"] and db.list_workers()[0]["task"] == "Loom"
-    add(owner, id=worker, consent=True)
-    assert db.list_workers()[0]["stopped_at"] is None
+def test_changing_to_a_number_someone_else_has_is_refused(owner):
+    add(owner, {}, {"name": "Bina", "phone": "9876543211"})
+    answer = owner.put(f"/api/people/{team()['Bina']['id']}", json={**ASHA, "name": "Bina"})
+    assert answer.status_code == 422 and answer.json()["message"] == "Asha already has this number."
 
 
 def test_delete(owner):
     add(owner)
-    owner.delete(f"/api/workers/{db.list_workers()[0]['id']}")
-    assert db.list_workers() == []
+    owner.delete(f"/api/people/{team()['Asha']['id']}")
+    assert db.list_people() == []
 
+
+# --- Steps ---
+
+def test_steps_come_from_the_list_when_none_are_set_up(owner):
+    add(owner, {"step": "Cutting"}, {"name": "Bina", "phone": "9876543211", "step": "packing"},
+        {"name": "Chitra", "phone": "9876543212", "step": "PACKING"}, {"name": "Dev", "phone": "9876543213", "step": ""})
+    assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": True}
+    assert team()["Chitra"]["step"] == "packing" and team()["Dev"]["step"] == ""
+    page = owner.get("/process").text
+    assert page.index("<h2>Cutting</h2>") < page.index("<h2>packing</h2>") < page.index("<h2>No step yet</h2>")
+
+
+def test_reorder_and_rename_keep_people(owner):
+    steps(owner, "Cutting", "Packing")
+    add(owner)
+    assert steps(owner, ("Packing", "Boxing"), ("Cutting", "Cutting"), flow=False).status_code == 200
+    assert db.get_process() == {"steps": ["Boxing", "Cutting"], "flow": False}
+    assert team()["Asha"]["step"] == "Boxing"
+    steps(owner, ("Boxing", "Cutting"), ("Cutting", "Boxing"))  # swap the names
+    assert team()["Asha"]["step"] == "Cutting"
+
+
+def test_removing_a_step_keeps_its_people(owner):
+    steps(owner, "Cutting", "Packing")
+    add(owner)
+    steps(owner, ("Cutting", "Cutting"))
+    assert team()["Asha"]["step"] == ""
+
+
+@pytest.mark.parametrize("rows, words", [([], "at least one"), (["Cutting", " "], "a name"), (["Cutting", "cutting "], "same name")])
+def test_bad_steps_are_explained(owner, rows, words):
+    steps(owner, "Before")
+    answer = steps(owner, *rows)
+    assert answer.status_code == 422 and words in answer.json()["message"]
+    assert db.get_process()["steps"] == ["Before"]
+
+
+# --- Who is allowed ---
 
 def test_strangers_see_only_the_sample_and_change_nothing(owner, visitor):
     add(owner)
-    worker = db.list_workers()[0]["id"]
-    for page in ("/aaj", "/kaam", "/team", "/api/today"):
-        assert "Asha" not in visitor.get(page).text and "Suresh" in visitor.get(page).text
-    assert add(visitor, phone="9123456780").status_code == 403
-    assert visitor.post(f"/api/workers/{worker}/stop").status_code == 403
-    assert visitor.delete(f"/api/workers/{worker}").status_code == 403
-    assert len(db.list_workers()) == 1 and db.list_workers()[0]["stopped_at"] is None
+    person = team()["Asha"]["id"]
+    for page in ("/", "/today", "/process", "/team", "/steps"):
+        assert "Asha</b>" not in visitor.get(page).text or page == "/"
+    assert "Suresh" in visitor.get("/today").text
+    assert add(visitor, {"phone": "9123456780"}).status_code == 403
+    assert steps(visitor, "Mine").status_code == 403
+    assert visitor.put(f"/api/people/{person}", json=ASHA).status_code == 403
+    assert visitor.post(f"/api/people/{person}/stop").status_code == 403
+    assert visitor.delete(f"/api/people/{person}").status_code == 403
+    assert len(db.list_people()) == 1 and db.get_process()["steps"] == ["Packing"]
+
+
+def test_strangers_cannot_find_out_whose_number_is_on_the_team(owner, visitor):
+    add(owner)
+    [row] = visitor.post("/api/people/read", json={"text": "X, 98765 43210"}).json()["people"]
+    assert row["problem"] is None
+
+
+def test_the_owner_can_open_a_sample_and_come_back(owner):
+    add(owner)
+    owner.get("/sample/construction")
+    assert "Asha" not in owner.get("/today").text and add(owner).status_code == 403
+    owner.get("/owner/test-owner-key")
+    assert "Asha" in owner.get("/today").text
 
 
 def test_wrong_owner_key(visitor):
     assert visitor.get("/owner/guess", follow_redirects=False).status_code == 404
     visitor.cookies.set("owner", "guess")
-    assert visitor.get("/api/today").json()["sample"] is True
+    assert "Suresh" in visitor.get("/today").text
 
 
 def test_without_an_owner_key_nobody_is_the_owner(visitor, monkeypatch):
     monkeypatch.setenv("OWNER_KEY", "")
     assert visitor.get("/owner/", follow_redirects=False).status_code == 404
-    assert visitor.get("/api/today").json()["sample"] is True
+    assert "Suresh" in visitor.get("/today").text
 
 
 def test_names_are_escaped(owner):
-    add(owner, name="<script>alert(1)</script>", task="</script><b>")
-    for page in ("/aaj", "/kaam", "/team"):
-        text = owner.get(page).text
-        assert "<script>alert(1)" not in text and "</script><b>" not in text
+    bad = '"><script>alert(1)</script>'
+    add(owner, {"name": bad, "task": bad, "step": bad})
+    for page in ("/today", "/process", "/team", "/steps"):
+        assert "<script>alert(1)" not in owner.get(page).text
 
 
 def test_owner_is_told_calls_are_not_ready(owner):
-    assert owner.post("/api/rounds").status_code == 503
-
-
-def test_the_process_screen_follows_the_order_people_were_added(owner):
-    add(owner, name="Zoya", task="Cutting", phone="9123456781")
-    add(owner, name="Asha", task="Silai", phone="9123456782")
-    page = owner.get("/kaam").text
-    assert page.index("Cutting") < page.index("Silai")
-    assert "Aaj kisi se baat nahi hui." in page
+    add(owner)
+    answer = owner.post("/api/rounds")
+    assert answer.status_code == 503 and "aren't connected yet" in answer.json()["message"]

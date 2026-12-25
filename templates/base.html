@@ -1,21 +1,26 @@
 <!doctype html>
-<html lang="{% block lang %}hi-Latn{% endblock %}">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#C5D0FF">
-<title>{% block title %}Atka?{% endblock %}</title>
+<title>{% block title %}{{ brand }}{% endblock %}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C5D0FF'/%3E%3Ccircle cx='16' cy='20' r='8' fill='%23F97B1C'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Marcellus&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&family=Tiro+Devanagari+Hindi&display=swap">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/work.css">
 {% block head %}{% endblock %}
 </head>
-<body class="{% block page %}{% endblock %}">
+<body class="{{ page }}">
 {% block body %}{% endblock %}
-<footer class="column foot">
-  {% if sample %}<p>Atka aapki team ko phone karti hai, aur sirf unko dikhati hai jo atke hain. Yeh sample team hai, asli log nahi. <a href="/" target="_top">Atka kaise kaam karti hai?</a></p>{% endif %}
+<footer class="foot">
+  {% if sample %}
+  <p>This is a made-up business, so no one gets a real call. Try another one:
+    {% for key, shop in businesses.items() %}<a href="/sample/{{ key }}?view={{ page }}">{{ shop.name }}</a>{{ ", " if not loop.last else "." }}{% endfor %}</p>
+  <p><a href="/">What is {{ brand }}?</a></p>
+  {% endif %}
   <p>Built with Sarvam</p>
 </footer>
 <div id="toast" class="toast" role="status" hidden></div>

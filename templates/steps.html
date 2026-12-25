@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Steps | {{ brand }}{% endblock %}
+{% set starters = [
+  ("Factory or workshop", "yes", ["Raw material", "Production", "Quality check", "Packing", "Delivery"]),
+  ("Kitchen or catering", "yes", ["Buying", "Preparation", "Cooking", "Packing", "Delivery"]),
+  ("Construction sites", "no", ["Site 1", "Site 2", "Site 3"]),
+  ("Repair or field team", "no", ["North area", "South area", "Spare parts"]),
+  ("Shops or branches", "no", ["Branch 1", "Branch 2", "Branch 3"]),
+] %}
+{% block body %}
+<header class="wide plain">
+  {{ parts.nav("team", sample) }}
+  <h1>{{ parts.lines(["How does your work run?"]) }}</h1>
+</header>
+<main class="wide">
+  <form id="steps" novalidate>
+    <fieldset>
+      <legend>Start from a ready-made list, or write your own</legend>
+      <div class="chips">
+        {% for title, passes, names in starters %}<button type="button" class="chip" data-flow="{{ passes }}" data-steps="{{ names | join('|') }}">{{ title }}</button>{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="picks">
+      <legend>Does work pass from one step to the next?</legend>
+      <label class="pick"><input type="radio" name="flow" value="yes"{% if flow %} checked{% endif %}> <span><b>Yes, in order</b> A problem at one step can hold up the next one.</span></label>
+      <label class="pick"><input type="radio" name="flow" value="no"{% if not flow %} checked{% endif %}> <span><b>No, side by side</b> Each site, area or branch works on its own.</span></label>
+    </fieldset>
+    <fieldset>
+      <legend>Your steps</legend>
+      <ol class="work down" id="list">
+        {% for step in steps if step.name %}{{ row(step.name, step.people | length) }}{% endfor %}
+      </ol>
+      <button class="quiet" type="button" id="more">Add another</button>
+    </fieldset>
+    <p class="problem" role="alert" hidden></p>
+    <button class="button" type="submit">Save steps</button>
+  </form>
+</main>
+<template id="row">{{ row("", 0) }}</template>
+{% endblock %}
+{% macro row(name, size) %}
+<li class="step none" data-was="{{ name }}" data-size="{{ size }}">
+  <input value="{{ name }}" maxlength="60" autocomplete="off" aria-label="Step name">
+  <span class="aside">{{ size }} {{ "person" if size == 1 else "people" }}</span>
+  <span class="moves">
+    <button class="quiet" type="button" data-do="up">Up</button>
+    <button class="quiet" type="button" data-do="down">Down</button>
+    <button class="quiet" type="button" data-do="drop">Remove</button>
+  </span>
+</li>
+{% endmacro %}
+{% block script %}<script src="/static/steps.js"></script>{% endblock %}

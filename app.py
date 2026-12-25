@@ -1,6 +1,6 @@
-"""Atka? web app. Run: uvicorn app:app --reload
+"""The web app. Run: uvicorn app:app --reload
 
-Without the owner's cookie every page shows the sample team, and nothing can be saved or called.
+Without the owner's cookie every page shows a made-up business, and nothing can be saved or called.
 """
 import hashlib
 import hmac
@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 
 import db
 import demo
+import people
 import today
 from settings import load_env
 
@@ -23,9 +24,11 @@ load_env()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
+templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, languages=db.LANGUAGES,
+                             businesses=demo.BUSINESSES)
 
-SAMPLE_ONLY = "Yeh sample team hai. Apni team owner ke link se judti hai."
-CANNOT_CALL = "Call nahi ja pa rahe. Thodi der mein phir koshish kijiye."
+SAMPLE_ONLY = "This is a sample team, so nothing is saved."
+CANNOT_CALL = "Real phone calls aren't connected yet."
 
 
 # --- Who is looking -------------------------------------------------------
@@ -36,8 +39,16 @@ def owner_token():
 
 
 def is_owner(request):
+    """Opening a sample hides the owner's team until they open their private link again."""
     token = owner_token()
-    return bool(token) and hmac.compare_digest(request.cookies.get("owner", "").encode(), token.encode())
+    if not token or "business" in request.cookies:
+        return False
+    return hmac.compare_digest(request.cookies.get("owner", "").encode(), token.encode())
+
+
+def owner_only(request):
+    if not is_owner(request):
+        raise HTTPException(403, SAMPLE_ONLY)
 
 
 @app.get("/owner/{key}")
@@ -46,8 +57,19 @@ def owner_link(key: str, request: Request):
     token = owner_token()
     if not token or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), token):
         raise HTTPException(404)
-    response = RedirectResponse("/aaj", status_code=303)
+    response = RedirectResponse("/today", status_code=303)
     remember(response, request, "owner", token, days=365)
+    response.delete_cookie("business")
+    return response
+
+
+@app.get("/sample/{business}")
+def open_sample(business: str, request: Request, view: str = "today"):
+    if business not in demo.BUSINESSES or view not in ("today", "process", "team", "steps"):
+        raise HTTPException(404)
+    response = RedirectResponse(f"/{view}", status_code=303)
+    remember(response, request, "business", business)
+    forget_round(response)
     return response
 
 
@@ -56,22 +78,70 @@ def remember(response, request, name, value, days=1):
                         secure=request.url.scheme == "https")
 
 
-# --- Landing --------------------------------------------------------------
+def forget_round(response):
+    for name in ("started", "sorted", "retried"):
+        response.delete_cookie(f"demo_{name}")
+
+
+# --- Pages ----------------------------------------------------------------
+
+def page(request, name, template=None, **data):
+    return templates.TemplateResponse(request, f"{template or name}.html", {"page": name, **data})
+
 
 @app.get("/")
 def landing(request: Request):
-    """Explains Atka to a stranger. The same page for everyone; the product itself is at /aaj."""
-    return templates.TemplateResponse(request, "landing.html")
+    """Explains the product to a stranger. It shows the real screens with the made-up teams."""
+    return page(request, "landing", samples={key: demo.build(0, key) for key in demo.BUSINESSES})
 
 
-# --- Home -----------------------------------------------------------------
+@app.get("/today")
+def today_page(request: Request):
+    """Who needs a call."""
+    return page(request, "today", "screen", view=current(request))
 
-def owner_today():
-    # Steps follow the order people were added. Their story starts with the first real call (M2).
-    people = [{**w, "state": "none", "status": None, "sorted": False, "step": w["id"], "story": []}
-              for w in db.list_workers() if not w["stopped_at"]]
+
+@app.get("/process")
+def process_page(request: Request):
+    """Where the work is stuck, what happened there and what it can hold up."""
+    return page(request, "process", "screen", view=current(request))
+
+
+@app.get("/team")
+def team_page(request: Request):
+    team, process = setup(request)
+    return page(request, "team", sample=not is_owner(request), team=today.by_step(process["steps"], team),
+                size=len(team), steps=process["steps"])
+
+
+@app.get("/steps")
+def steps_page(request: Request):
+    team, process = setup(request)
+    return page(request, "steps", sample=not is_owner(request), flow=process["flow"],
+                steps=today.by_step(process["steps"], team))
+
+
+def setup(request):
+    """The people and the steps: the owner's own, or the sample's."""
+    if is_owner(request):
+        team, process = db.list_people(), db.get_process()
+    else:
+        business = visitor_round(request)["business"]
+        team, process = demo.people(business), demo.BUSINESSES[business]
+    for p in team:
+        p["look"] = "waiting" if not p["consent_at"] else "none"
+    return team, process
+
+
+def current(request):
+    """What the Today and Process screens show right now."""
+    if not is_owner(request):
+        return demo.build(time.time(), **visitor_round(request))
+    # Their answers and stories start with the first real call (M2).
+    team, process = setup(request)
+    team = [{**p, "state": p["look"], "status": None, "sorted": False} for p in team if not p["stopped_at"]]
     clock = datetime.now(db.IST).strftime("%I:%M %p").lstrip("0").lower()
-    return today.build(people, clock, sample=False)
+    return today.build(team, clock, sample=False, **process)
 
 
 def visitor_round(request):
@@ -85,42 +155,22 @@ def visitor_round(request):
             return None
         return value if 0 <= now - value < 86400 else None  # also refuses nan and made-up times
 
+    business = request.cookies.get("business")
+    business = business if business in demo.BUSINESSES else demo.FIRST
     marked = request.cookies.get("demo_sorted", "").split(".")
-    ids = {p["id"] for p in demo.TEAM if str(p["id"]) in marked}
-    return {"started": seconds("demo_started"), "retried": seconds("demo_retried"), "sorted_ids": ids}
+    ids = {p["id"] for p in demo.BUSINESSES[business]["team"] if str(p["id"]) in marked}
+    return {"business": business, "started": seconds("demo_started"), "retried": seconds("demo_retried"), "sorted_ids": ids}
 
 
-def current(request):
-    return owner_today() if is_owner(request) else demo.build(time.time(), **visitor_round(request))
-
-
-@app.get("/aaj")
-def home(request: Request):
-    return templates.TemplateResponse(request, "home.html", {"today": current(request)})
-
-
-@app.get("/kaam")
-def process(request: Request):
-    """The work as one line of steps: where it stopped, what happened there and what comes next."""
-    now = current(request)
-    steps = today.line(now["people"])
-    return templates.TemplateResponse(request, "kaam.html", {"today": now, "steps": steps, "where": today.where(steps)})
-
-
-@app.get("/api/today")
-def api_today(request: Request):
-    return current(request)
-
+# --- Calls ----------------------------------------------------------------
 
 @app.post("/api/rounds")
 def start_round(request: Request):
     if is_owner(request):
-        return JSONResponse({"message": CANNOT_CALL}, 503)  # real calls arrive with M2
-    now = time.time()
-    response = JSONResponse(demo.build(now, started=now))
-    remember(response, request, "demo_started", str(now))
-    response.delete_cookie("demo_sorted")
-    response.delete_cookie("demo_retried")
+        raise HTTPException(503, CANNOT_CALL)  # real calls arrive with M2
+    response = JSONResponse({"ok": True})
+    forget_round(response)
+    remember(response, request, "demo_started", str(time.time()))
     return response
 
 
@@ -128,10 +178,10 @@ def start_round(request: Request):
 def mark_sorted(call_id: int, request: Request, value: bool = Body(embed=True)):
     if is_owner(request):
         raise HTTPException(404)
-    visit = visitor_round(request)
-    visit["sorted_ids"] = visit["sorted_ids"] | {call_id} if value else visit["sorted_ids"] - {call_id}
-    response = JSONResponse(demo.build(time.time(), **visit))
-    remember(response, request, "demo_sorted", ".".join(map(str, sorted(visit["sorted_ids"]))))
+    ids = visitor_round(request)["sorted_ids"]
+    ids = ids | {call_id} if value else ids - {call_id}
+    response = JSONResponse({"ok": True})
+    remember(response, request, "demo_sorted", ".".join(map(str, sorted(ids))))
     return response
 
 
@@ -139,49 +189,54 @@ def mark_sorted(call_id: int, request: Request, value: bool = Body(embed=True)):
 def retry(call_id: int, request: Request):
     if is_owner(request):
         raise HTTPException(404)
-    visit = {**visitor_round(request), "retried": time.time()}
-    response = JSONResponse(demo.build(time.time(), **visit))
-    remember(response, request, "demo_retried", str(visit["retried"]))
+    response = JSONResponse({"ok": True})
+    remember(response, request, "demo_retried", str(time.time()))
     return response
 
 
-# --- Team -----------------------------------------------------------------
+# --- Setting up -----------------------------------------------------------
 
-@app.get("/team")
-def team(request: Request):
-    owner = is_owner(request)
-    return templates.TemplateResponse(request, "team.html", {
-        "sample": not owner,
-        "workers": db.list_workers() if owner else demo.workers(),
-        "languages": db.LANGUAGES,
-        "say": today.say,
-    })
+@app.post("/api/people/read")
+def read_list(request: Request, text: str = Body(embed=True, max_length=100_000)):
+    """Turns a pasted list into rows to check. Saves nothing, so visitors can try it too."""
+    team, process = setup(request)
+    taken = {p["phone"]: p["name"] for p in team}
+    return {"people": db.check(people.read(text, process["steps"]), taken, sample=not is_owner(request))}
 
 
-def owner_only(request):
-    if not is_owner(request):
-        raise HTTPException(403, SAMPLE_ONLY)
-
-
-@app.post("/api/workers")
-def save_worker(request: Request, person: dict = Body()):
+@app.post("/api/people")
+def add_people(request: Request, rows: list[dict] = Body(alias="people", max_length=people.MOST),
+               consent: bool = Body(False)):
     owner_only(request)
-    text = {k: str(person.get(k) or "") for k in ("name", "phone", "language", "task")}
-    db.save_worker(**text, consent=person.get("consent") is True, worker_id=person.get("id"))
+    left = db.add_people(rows, consent)
+    return {"added": len(rows) - len(left), "left": left}
+
+
+@app.put("/api/people/{person_id}")
+def change_person(person_id: int, request: Request, person: dict = Body()):
+    owner_only(request)
+    db.change_person(person_id, person, consent=person.get("consent") is True)
     return {"ok": True}
 
 
-@app.post("/api/workers/{worker_id}/stop")
-def stop_worker(worker_id: int, request: Request):
+@app.post("/api/people/{person_id}/stop")
+def stop_person(person_id: int, request: Request):
     owner_only(request)
-    db.stop_worker(worker_id)
+    db.stop_person(person_id)
     return {"ok": True}
 
 
-@app.delete("/api/workers/{worker_id}")
-def delete_worker(worker_id: int, request: Request):
+@app.delete("/api/people/{person_id}")
+def delete_person(person_id: int, request: Request):
     owner_only(request)
-    db.delete_worker(worker_id)
+    db.delete_person(person_id)
+    return {"ok": True}
+
+
+@app.put("/api/steps")
+def save_steps(request: Request, steps: list[dict] = Body(max_length=50), flow: bool = Body()):
+    owner_only(request)
+    db.save_process(steps, flow)
     return {"ok": True}
 
 

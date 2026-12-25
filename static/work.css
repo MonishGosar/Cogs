@@ -1,0 +1,92 @@
+/* Process: one thread runs through every step, and snaps where someone is stuck.
+   Down the page on a phone, across it on a computer. .down keeps it vertical, .apart has no thread. */
+.edit { padding-bottom: .5rem; }
+.work { margin-bottom: 1rem; }
+.step { position: relative; padding: 0 0 1.25rem 2.25rem; }
+.step h2 { font: 400 1.625rem/1.2 var(--display); }
+.person { margin-top: .5rem; }
+.person + .person { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-bottom: .25rem; }
+
+/* The knot for each step, and the thread to the next one. */
+.step::before {
+  content: ""; position: absolute; left: 0; top: .5rem; z-index: 1; width: 1rem; height: 1rem;
+  border: 2px solid #8A8A8A; border-radius: 50%; background: var(--paper);
+}
+.step::after { content: ""; position: absolute; left: calc(.5rem - 1px); top: 1.5rem; bottom: -.5rem; width: 2px; background: var(--indigo); }
+.step:last-child::after, .apart .step::after { display: none; }
+.step.fine::before, .step.sorted::before { border-color: var(--leaf); background: var(--leaf); }
+.stopped::before { border-color: var(--saffron); background: var(--saffron); }
+.step.calling::before, .step.processing::before { border-color: var(--indigo); }
+.stopped::after { background: linear-gradient(transparent 2.75rem, var(--indigo) 0); }
+.snap { position: absolute; left: -.25rem; top: 1.5rem; width: 1.5rem; height: 2.75rem; fill: none; stroke: var(--saffron); stroke-width: 2; stroke-linecap: round; }
+
+.step summary { justify-content: flex-start; gap: .625rem; min-height: 3rem; color: var(--indigo); font-weight: 500; white-space: nowrap; }
+.story { display: grid; gap: .625rem; padding-bottom: .5rem; }
+.story li { display: grid; grid-template-columns: 5rem 1fr; gap: .75rem; }
+
+@media (min-width: 56rem) {
+  .work:not(.down) { display: flex; overflow-x: auto; margin-top: 1rem; padding-block: .75rem 1rem; }
+  .work:not(.down) > .step { flex: 1 1 0; min-width: 9rem; padding: 2.25rem 1.25rem 0 0; }
+  .work:not(.down) > .stopped { flex-grow: 2.4; min-width: 19rem; padding-right: 2.5rem; }
+  .work:not(.down) > .step::before { top: 0; }
+  .work:not(.down) > .step::after { left: 1rem; right: 0; top: calc(.5rem - 1px); bottom: auto; width: auto; height: 2px; }
+  .work:not(.down) > .stopped::after { background: linear-gradient(90deg, transparent 2.75rem, var(--indigo) 0); }
+  .work:not(.down) .snap { left: 1.625rem; top: -.875rem; transform: rotate(-90deg); }
+  .work:not(.down) .step:not(.stopped) .story li { grid-template-columns: 1fr; gap: 0; }
+  .work:not(.down) .do .button { flex-basis: 10rem; }
+}
+
+/* Setting up: steps and people. */
+label { font-weight: 500; }
+input:not([type=checkbox], [type=radio], [type=file]), select, textarea {
+  width: 100%; min-height: 3rem; padding: .5rem .875rem;
+  border: 1px solid #949494; border-radius: 10px; background: #fff; color: var(--ink); font: 400 1rem/1.5 var(--words);
+}
+input[type=checkbox], input[type=radio] { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--indigo); }
+fieldset { min-width: 0; padding: 0 0 2rem; border: 0; }
+legend { padding: 0 0 .75rem; font-weight: 600; }
+.problem { margin-block: .75rem; padding: .625rem .875rem; border-radius: 10px; background: var(--peach); }
+.tick { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip { display: inline-flex; align-items: center; min-height: 3rem; padding: .25rem 1.125rem; border: 1px solid #BDBDBD; border-radius: 99px; background: #fff; color: var(--ink); font: 500 1rem var(--words); cursor: pointer; }
+
+#steps .button { max-width: 20rem; }
+.picks { display: grid; gap: .75rem; }
+.pick { display: flex; gap: .875rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-weight: 400; cursor: pointer; }
+.pick:has(:checked) { border-color: var(--indigo); box-shadow: inset 0 0 0 1px var(--indigo); }
+.pick b { display: block; }
+#list .step { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding-bottom: .75rem; }
+#list .step::before { top: 1rem; }
+#list .step::after { top: 2rem; bottom: -1rem; }
+#list .step input { flex: 1 1 14rem; }
+.moves { display: flex; gap: 1.25rem; }
+
+.add { margin-bottom: 2rem; padding-block: .5rem; }
+.add[open] { padding-bottom: 1.25rem; }
+.add textarea { display: block; margin-top: .5rem; }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file:focus-within { outline: 3px solid var(--indigo); outline-offset: 2px; }
+#checked { margin-top: 1.5rem; }
+.found { margin-block: .5rem 1rem; }
+.found li { padding-block: .75rem; border-top: 1px solid var(--line); }
+.found .problem { margin-block: 0 .5rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; }
+.fields span { display: block; margin-bottom: .25rem; }
+.find { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: 1.5rem; }
+.find input { flex: 1 1 12rem; max-width: 24rem; }
+.one form { padding-bottom: 1rem; }
+
+@media (min-width: 56rem) {
+  .picks { grid-template-columns: 1fr 1fr; }
+  .picks legend { grid-column: 1 / -1; }
+  #list { max-width: 48rem; }
+  #list .step { flex-wrap: nowrap; }
+  .do .button { flex: 0 1 auto; width: auto; min-width: 14rem; }
+  #save { width: auto; min-width: 16rem; }
+  .found li { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 1.25rem; padding-block: .5rem; }
+  .found .problem { grid-column: 1 / -1; }
+  .found li:not(:first-child) .fields span { display: none; }
+  .teams { columns: 2; column-gap: 3rem; }
+  .teams .group { break-inside: avoid; }
+}

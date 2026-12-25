@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% set sample = view.sample %}
+{% block title %}{{ page | capitalize }} | {{ brand }}{% endblock %}
+{% block body %}
+<header class="sky" id="sky" style="--heat: {{ view.heat }}">
+  <div class="wide">
+    {{ parts.nav(page, sample, view.time) }}
+    <h1 id="headline" aria-live="polite">{{ parts.lines(view.headline if page == 'today' else view.where) }}</h1>
+    <p id="note" class="note" hidden></p>
+  </div>
+</header>
+{% if page == "process" and not sample and view.people %}<p class="wide edit"><a href="/steps">Change the steps</a></p>{% endif %}
+<main class="wide" id="live">{{ parts.today_list(view) if page == "today" else parts.process_line(view) }}</main>
+<div class="dock" id="dock" data-running="{{ 'yes' if view.running else 'no' }}">
+  {% if not view.people %}<a class="button" href="/steps">Set up your team</a>
+  {% else %}
+  {% set busy = view.people | selectattr("look", "in", ("urgent", "stuck", "unclear")) | list %}
+  <button class="button{{ ' line' if busy }}" type="button" data-do="start"{{ " disabled" if view.running }}>{{ "Calling now" if view.running else "Call everyone" }}</button>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}<script src="/static/live.js"></script>{% endblock %}

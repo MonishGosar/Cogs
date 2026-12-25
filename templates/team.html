@@ -1,64 +1,76 @@
 {% extends "base.html" %}
-{% block title %}Team | Atka?{% endblock %}
-
-{% macro fields(p, prefix) %}
-<label for="{{ prefix }}-name">Naam</label>
-<input id="{{ prefix }}-name" name="name" value="{{ p.name }}" autocomplete="off" required>
-<label for="{{ prefix }}-phone">Mobile number</label>
-<input id="{{ prefix }}-phone" name="phone" value="{{ p.phone }}" type="tel" inputmode="tel" autocomplete="off" required>
-<label for="{{ prefix }}-language">Kis bhasha mein baat karein?</label>
-<select id="{{ prefix }}-language" name="language">
-  {% for language in languages %}<option{% if language == p.language %} selected{% endif %}>{{ language }}</option>{% endfor %}
-</select>
-<label for="{{ prefix }}-task">Aaj ka kaam</label>
-<input id="{{ prefix }}-task" name="task" value="{{ p.task }}" autocomplete="off" required>
-{% endmacro %}
-
+{% import "_parts.html" as parts %}
+{% block title %}Team | {{ brand }}{% endblock %}
 {% block body %}
-<header class="column plain">
-  <div class="topline">
-    <a href="/aaj">Wapas</a>
-    {% if sample %}<span class="tag">Sample data</span>{% endif %}
-  </div>
-  <h1>{% if workers %}<span>Aapki team mein {{ say(workers | length) | lower }} naam {{ 'hai' if workers | length == 1 else 'hain' }}.</span>{% else %}<span>Pehle apni team jodiye.</span>{% endif %}</h1>
+<header class="wide plain">
+  {{ parts.nav(page, sample) }}
+  <h1>{{ parts.lines([say(size, "person", "people") ~ " on your team." if size else "Add your team."]) }}</h1>
 </header>
-<main class="column">
-  {% if workers %}
-  <ul class="rows">
-    {% for p in workers %}
-    <li>
-      <details>
-        <summary>
-          <span class="who"><b>{{ p.name }}</b> <span>{{ p.task }}</span></span>
-          <span class="aside">{% if p.stopped_at %}Call band hai{% else %}{{ p.language }}{% endif %}</span>
-        </summary>
-        <form data-id="{{ p.id }}" novalidate>
-          {{ fields(p, "p" ~ p.id) }}
-          {% if p.stopped_at %}
-          <label class="tick"><input type="checkbox" name="consent"> <span>Inhone AI call ke liye phir se haan kaha hai.</span></label>
-          {% endif %}
-          <p class="problem" role="alert" hidden></p>
-          <button class="button line" type="submit">Badlav save karo</button>
-          <div class="pair">
-            {% if not p.stopped_at %}<button class="quiet" type="button" data-do="stop">Call band karo</button>{% endif %}
-            <button class="quiet" type="button" data-do="delete" data-name="{{ p.name }}">Hatao</button>
-          </div>
-        </form>
-      </details>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+<main class="wide">
+  <details class="card add"{% if sample or not size %} open{% endif %}>
+    <summary><b>Add people</b></summary>
+    <label for="paste">Paste your list, with one person on each line. A name and a phone number are enough.</label>
+    <textarea id="paste" rows="5" spellcheck="false" placeholder="Suresh, phone number, Weaving, Hindi"></textarea>
+    <div class="do">
+      <button class="button" type="button" id="read">Check the list</button>
+      {% if sample %}<button class="quiet" type="button" id="example">Use an example list</button>{% endif %}
+      <button class="quiet" type="button" id="by-hand">Add one by hand</button>
+      <label class="quiet file">Choose a CSV file<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
+    </div>
+    <p class="problem" id="read-problem" role="alert" hidden></p>
+    <div id="checked" hidden>
+      <h2 id="count" aria-live="polite"></h2>
+      <ol class="found" id="found"></ol>
+      <label class="tick"><input type="checkbox" id="consent"> <span>Everyone on this list has agreed to get AI calls.</span></label>
+      <p class="aside">Haven't asked them yet? Leave this empty. They'll be saved as “Waiting for a yes” and won't be called.</p>
+      <p class="problem" id="save-problem" role="alert" hidden></p>
+      <button class="button" type="button" id="save"></button>
+    </div>
+  </details>
 
-  <section class="card">
-    <h2>Naya naam jodiye</h2>
-    <form novalidate>
-      {{ fields({"name": "", "phone": "", "language": "Hindi", "task": ""}, "new") }}
-      <label class="tick"><input type="checkbox" name="consent"> <span>Inhone AI call ke liye haan kaha hai.</span></label>
-      <p class="problem" role="alert" hidden></p>
-      <button class="button" type="submit">Team mein jodo</button>
-    </form>
-  </section>
+  {% if size %}
+  <div class="find">
+    <label for="find">Find a person</label>
+    <input id="find" type="search" autocomplete="off">
+    <a href="/steps">Change the steps</a>
+  </div>
+  <div class="teams">
+    {% for step in team if step.people %}
+    <section class="group">
+      <h2>{{ step.name or "No step yet" }} <span class="aside">{{ step.people | length }}</span></h2>
+      <ul class="rows">
+        {% for p in step.people %}
+        <li>
+          <details class="one" data-id="{{ p.id }}" data-person="{{ {'name': p.name, 'phone': p.phone, 'step': p.step, 'task': p.task, 'language': p.language} | tojson | forceescape }}" data-calls="{{ 'stopped' if p.stopped_at else 'yes' if p.consent_at else 'waiting' }}">
+            <summary>
+              <span class="who"><b>{{ p.name }}</b> <span>{{ p.task }}</span></span>
+              <span class="aside">{{ "Calls stopped" if p.stopped_at else p.language if p.consent_at else words.waiting }}</span>
+            </summary>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
 </main>
+<datalist id="known-steps">{% for step in steps %}<option value="{{ step }}">{% endfor %}</datalist>
+
+<template id="row">
+  <li><p class="problem" hidden></p>{{ parts.fields() }}<button class="quiet" type="button" data-do="drop">Remove</button></li>
+</template>
+<template id="edit">
+  <form novalidate>
+    {{ parts.fields() }}
+    <label class="tick"><input type="checkbox" name="consent"> <span>This person has agreed to get AI calls.</span></label>
+    <p class="problem" role="alert" hidden></p>
+    <div class="do">
+      <button class="button line" type="submit">Save changes</button>
+      <button class="quiet" type="button" data-do="stop">Stop calls</button>
+      <button class="quiet" type="button" data-do="delete">Delete</button>
+    </div>
+  </form>
+</template>
 {% endblock %}
 {% block script %}<script src="/static/team.js"></script>{% endblock %}

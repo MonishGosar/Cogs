@@ -15,27 +15,38 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Run it
 
-- `uvicorn app:app --reload`, then open http://localhost:8000. `/` is the landing page, `/aaj` is the app, `/kaam` is the process screen. Without the owner's cookie, `/aaj` shows the sample team.
-- To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. A cookie remembers.
+- `uvicorn app:app --reload`, then open http://localhost:8000.
+- `/` explains the product. `/today` is who needs a call, `/process` is where the work is stuck, `/team` is the people, `/steps` is how the work runs.
+- Without the owner's cookie, every screen shows a made-up business. `/sample/construction` and `/sample/repair` switch it.
+- To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. Opening a sample hides your team until you open that link again.
 - `pytest` before every commit.
 
 ## How the screens decide
 
-- `today.py` turns people into the headline, the order and the sky. `static/app.js` only draws what it is given, so new rules go in `today.py` with a test.
+- `today.py` turns people into the headlines, the order, the steps and the sky. Templates only draw what they are given, so new rules go in `today.py` with a test.
+- `templates/_parts.html` draws the Today list and the Process line for both the app and the landing page, so the landing page always shows the real screens.
+- `static/live.js` fetches the same page again and swaps in what changed. There is no second copy of the drawing code.
 - `demo.py` works out a visitor's sample round from their own cookie. It stores nothing and never reads the database.
-- **One dark button per screen**, on the first person who needs a call. It is the answer to "Kisko call karun?"
-- **Numbers in headlines are spoken words** ("Ek atka hai"), because the headline font's "1" reads as an "l".
-- "Sab theek" appears only when everyone was reached and nobody is stuck or unclear.
+- **One dark button per screen**, on the first person who needs a call.
+- **Numbers in headlines are words** ("One person is stuck"), because the headline font's "1" reads as an "l".
+- "Everyone is fine" appears only when everyone was reached and nobody is stuck or unclear.
+- **The Process line breaks** only after a step where someone is stuck, and only when work passes in order. Sites and areas sit side by side with no line.
+- A person's story shows what they said, never counts compared across days. That would be scoring.
 
-- **`/kaam` shows the work as one thread** through every step. It snaps only after a step that is stuck or urgent, and joins again on "Ho gaya". Each step tells its story: Kal, what happened today, Ab, Aage.
-- A step's story shows what the worker said, never counts compared across days. That would be scoring.
-- Real steps follow the order people were added, and their story stays empty until M2 saves calls.
+## Any kind of business
 
-## The landing page
+- A business is a list of steps plus one answer: does work pass from one step to the next? Each person belongs to one step, or none yet.
+- `people.py` reads a list pasted from Excel, WhatsApp or a CSV, in any column order. It saves nothing. Every row is shown to the owner before it is saved, and rows with a problem come back with the reason.
+- A step name in the list that we don't know becomes a new step.
+- People who have not agreed yet are saved with an empty `consent_at` and shown as "Waiting for a yes".
 
-- It is in English for strangers and judges; the app stays in Hinglish.
-- Its "Where it stands today" box says what really works. Update it in the same commit that changes the answer (M2 calls, M4 test results).
-- It embeds the live `/aaj`. Show it in a private window, or the owner's cookie puts the real team on screen.
+## Words
+
+- The app and the landing page are in plain English. Calls and the worker's quotes stay in the worker's language, with English under the quote.
+- Say what the product does, literally, and put the screen next to the sentence. No storytelling lines or clever phrases. Monish rejected "The belt snapped at eleven. You found out at seven."
+- Landing copy follows Monish's content-writer skill: one idea per sentence, no em dashes, nothing that needs a second read.
+- The first question on the landing page says whether real calls work. Update it in the same commit that changes the answer (M2 calls, M4 test results).
+- The product name is `brand` in `app.py`, because it may still change.
 
 ## Lines we hold
 
@@ -43,7 +54,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **Clean room.** Everything here is written for this project. Nothing comes from an employer or its clients.
 - **Consent first.** Only people with `consent_at` set and `stopped_at` empty get called, between 9 am and 8 pm, with at most one retry per round.
 - **Unsure means `unclear`.** A Prism error, an empty transcript or a short call becomes `unclear`. `fine` has to be earned by evidence.
-- **Help, not surveillance.** Leave out scores, rankings, attendance and location. "Phone nahi uthaya" is grey, because not answering is not a fault.
+- **Help, not surveillance.** Leave out scores, rankings, attendance and location. "Did not pick up" is grey, because not answering is not a fault.
 - **The public link is demo mode.** Placing a real call needs `OWNER_KEY`.
 
 ## Sarvam AI
@@ -68,7 +79,7 @@ Compose the spoken summary from a template, so it can only say what the database
 - **Pass the key to `SarvamAI(...)` explicitly.** Its default is read from the environment at import time, before `.env` is loaded.
 - **`interaction_id` contains a slash** (`20250920/1ae0...`) and goes into a URL path.
 - **The outbound webhook is unsigned and English only** (`en_text`). The worker's own words come from the analytics API: `List interactions` with `include_transcript=true` returns both languages, cached for 60 seconds.
-- **A phone call reports back only once it ends.** While it runs we know "Call ja raha hai", so that is all the screen says.
+- **A phone call reports back only once it ends.** While it runs we know only "Calling", so that is all the screen says.
 - **An unknown interaction returns 200 with an empty list.** Treat empty as "not ready yet".
 - **Do Not Disturb numbers can fail** with a TRAI NDNC reason. Show `failure_reason`; it is not a no-answer.
 - **The web SDK is `@sarvam/voice-agents-sdk`.** `sarvam-conv-ai-sdk` is its old name. Our proxy needs one route, `GET {baseUrl}orgs/{org}/workspaces/{ws}/apps/{app}/url`; audio then goes straight to Sarvam.

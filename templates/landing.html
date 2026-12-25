@@ -1,113 +1,180 @@
 {% extends "base.html" %}
-{% block lang %}en{% endblock %}
-{% block page %}broad{% endblock %}
-{% block title %}Atka? It phones your team and tells you who is stuck{% endblock %}
+{% import "_parts.html" as parts %}
+{% block title %}{{ brand }}: AI calls that find out who on your team is stuck{% endblock %}
 {% block head %}
-<meta name="description" content="Atka calls each worker in their own language, asks once more when the answer is vague, and shows the owner only who is stuck.">
-<meta property="og:title" content="Atka? It phones your team and tells you who is stuck">
-<meta property="og:description" content="It calls each worker in their own language, asks once more when the answer is vague, and shows the owner only who needs help.">
+<meta name="description" content="{{ brand }} phones everyone on your team in their own language and shows you who is stuck, why, and what they need.">
+<meta property="og:title" content="{{ brand }} calls your workers and tells you who needs help">
+<meta property="og:description" content="It phones everyone on your team in their own language and shows you who is stuck, why, and what they need.">
 <link rel="stylesheet" href="/static/landing.css">
 {% endblock %}
 
+{# A picture of a real screen. inert keeps it from being clicked or read twice. #}
+{% macro phone(view) %}
+<div class="phone" inert>
+  <div class="sky" style="--heat: {{ view.heat }}"><div class="pad">
+    {{ parts.nav("today", true) }}
+    <p class="h1">{{ parts.lines(view.headline) }}</p>
+  </div></div>
+  <div class="pad">{{ parts.today_list(view) }}</div>
+</div>
+{% endmacro %}
+
 {% block body %}
-<header class="sky hero">
+<header class="sky hero" style="--heat: .9">
   <div class="wide">
-    <p class="name"><b>Atka?</b> <span>Hindi for “stuck”</span></p>
+    <nav class="topline">
+      <a class="name" href="/">{{ brand }}</a>
+      <a class="far" href="#how">How it works</a>
+      <a class="far" href="#businesses">Businesses</a>
+      <a class="far" href="#questions">Questions</a>
+      <a class="small button" href="/sample/workshop">Try the demo</a>
+    </nav>
     <div class="split">
       <div>
-        <h1>It phones your team and tells you only who is stuck.</h1>
-        <p class="lead">Atka calls each worker in their own language. When the answer is vague, it asks once more.</p>
-        <a class="button" href="/aaj">Try the sample round</a>
-        <p class="under">The team is made up, so no phone rings.</p>
+        <h1>{{ brand }} calls your workers and tells you who needs help.</h1>
+        <p class="lead">It phones everyone on your team in their own language and asks how the work is going. Then it shows you who is stuck, why, and what they need to start again.</p>
+        <div class="do">
+          <a class="button" href="/sample/workshop">Try the demo</a>
+          <a class="quiet" href="#how">See how it works</a>
+        </div>
       </div>
-      <ol class="call" aria-label="An example call with Suresh, who runs loom 2">
-        <li><b>Atka</b><p lang="hi">सुरेश जी, कुछ अटका है क्या?</p><p>Suresh ji, is anything stuck?</p></li>
-        <li><b>Suresh</b><p lang="hi">सब ठीक है।</p><p>Everything is fine.</p></li>
-        <li><b>Atka asks once more</b><p lang="hi">अभी क्या बाकी है?</p><p>What is still left to do?</p></li>
-        <li class="truth"><b>Suresh</b><p lang="hi">बेल्ट टूट गया है साहब।</p><p>The belt has snapped, sir.</p></li>
-      </ol>
+      <figure>
+        {{ phone(samples.workshop) }}
+        <figcaption>The list you see after the calls.</figcaption>
+      </figure>
+      <ul class="facts">
+        <li>Workers get a normal phone call, so any phone works.</li>
+        <li>It speaks Hindi, Marathi, Gujarati and English.</li>
+        <li>The demo uses a made-up team, so no one gets a real call.</li>
+      </ul>
     </div>
   </div>
 </header>
 
 <main>
-  <section class="wide split">
-    <div>
-      <h2>The belt snapped at eleven. You found out at seven.</h2>
-      <p>You did phone at lunch. Suresh said “sab theek hai”, because that is what everyone says, and you still had the rest of the team to call.</p>
-      <p>Nobody was hiding anything. Nobody asked the second question.</p>
-    </div>
-    <figure class="day">
-      <div>
-        <b>Phoning everyone yourself</b>
-        <div class="bar">8 hours lost</div>
-        <p><span>11 am, belt snaps</span> <span>7 pm, you find out</span></p>
-      </div>
-      <div>
-        <b>With Atka</b>
-        <div class="bar short"></div>
-        <p>1 hour lost. Atka calls at noon, and you know.</p>
-      </div>
-      <figcaption>An example day, with the calls going out at noon.</figcaption>
-    </figure>
-  </section>
-
-  <section class="wide split" id="try">
-    <div>
-      <h2>Try it on a made-up team</h2>
-      <ol class="steps">
-        <li>
-          <h3>Tap “Sabko call karo”</h3>
-          <p>It means “call everyone”. Your team installs nothing and fills in nothing.</p>
-        </li>
-        <li>
-          <h3>Atka calls four people at a time</h3>
-          <p>Each person hears the same question in the language they speak:</p>
-          <ul class="tongues">
-            <li lang="hi">कुछ अटका है क्या?</li>
-            <li lang="mr">काही अडकलं आहे का?</li>
-            <li lang="gu">કંઈ અટક્યું છે?</li>
-            <li>Is anything stuck?</li>
+  <section class="wide" id="how">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li>
+        <div>
+          <h3>Tell it how your work runs</h3>
+          <p>List the steps your work goes through, like cutting, stitching and packing. If you run separate sites or teams, list those instead. You can start from a ready-made list and change it.</p>
+        </div>
+        <div class="shot" inert>
+          <div class="chips"><span class="chip">Factory or workshop</span><span class="chip">Construction sites</span><span class="chip">Repair or field team</span></div>
+          <ol class="work down">
+            {% for name in samples.workshop.steps | map(attribute="name") %}{% if loop.index <= 4 %}<li class="step none"><span class="box">{{ name }}</span></li>{% endif %}{% endfor %}
+          </ol>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Add your people</h3>
+          <p>Paste your list from Excel or WhatsApp. {{ brand }} picks out the names, numbers and languages. You fix anything that looks wrong, then save everyone at once.</p>
+        </div>
+        <div class="shot" inert>
+          <p class="pasted">1. Asha 00000 00011 Stitching Marathi<br>2. Bharat 00000 00012 Packing Gujarati<br>3. Dinesh 0000 14 Weaving Hindi</p>
+          <p><b>3 people found. 1 to fix.</b></p>
+          <ul class="rows">
+            <li class="row"><span class="who"><b>Asha</b> <span>Stitching</span></span><span class="aside">Marathi</span></li>
+            <li class="row"><span class="who"><b>Bharat</b> <span>Packing</span></span><span class="aside">Gujarati</span></li>
+            <li class="row"><span class="who"><b>Dinesh</b> <span>Weaving</span></span><span class="badge stuck">Number needs 10 digits</span></li>
           </ul>
-        </li>
-        <li>
-          <h3>Look at the sky</h3>
-          <p>Blue means a calm day. Orange means someone is stuck, and that person moves to the top with one button to call them. Everyone who is fine stays folded away.</p>
-        </li>
-      </ol>
-      <a class="button line narrow-only" href="/aaj">Open the sample team</a>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>It calls and asks</h3>
+          <p>Press “Call everyone” and it phones four people at a time. Many people say “everything is fine” out of habit. So when an answer has no details, the AI asks one more question.</p>
+        </div>
+        <div class="shot" inert>
+          <dl class="call">
+            <div><dt>AI</dt><dd><span lang="hi">सुरेश जी, कोई काम अटका है क्या?</span> Is any work stuck?</dd></div>
+            <div><dt>Suresh</dt><dd><span lang="hi">सब ठीक है।</span> Everything is fine.</dd></div>
+            <div class="extra"><dt>AI, second question</dt><dd><span lang="hi">आज का कितना काम बाकी है?</span> How much of today's work is left?</dd></div>
+            <div><dt>Suresh</dt><dd><span lang="hi">बेल्ट टूट गया है साहब, मशीन बंद है।</span> The belt has broken, sir. The machine is off.</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>You call the people who need you</h3>
+          <p>People who are stuck come first, with the reason and what they need. One tap calls them. Everyone who is fine stays folded away, so a long list stays short.</p>
+        </div>
+        <div class="shot" inert>
+          {% set suresh = samples.workshop.people | first %}
+          <article class="card">
+            <header><b>{{ suresh.name }}</b><span class="aside">{{ suresh.step }}</span></header>
+            <p class="what">{{ suresh.text }}</p>
+            <p class="need">Needs <b>{{ suresh.need }}</b></p>
+            <div class="do"><span class="button">Call {{ suresh.name }}</span> <span class="quiet">Mark as sorted</span></div>
+          </article>
+          <ul class="rows"><li class="row"><span class="badge fine">Fine (4)</span></li><li class="row"><span class="badge">Did not pick up (1)</span></li></ul>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide" id="businesses">
+    <h2>It fits the way your business works</h2>
+    <p>The Process screen shows every step and who is working on it. Pick a business to see how it changes.</p>
+    <div class="tabs">
+      {% for key, about in (
+        ("workshop", "Work passes from one step to the next here. Suresh's loom is off, so the line breaks at Weaving and warns you that Dyeing may have to wait."),
+        ("construction", "Each site runs on its own, so the sites sit side by side. Two people have stopped work, and both are waiting for something to be delivered."),
+        ("repair", "The team is split by area. Nitin found a dangerous wire, so that call comes before everything else."),
+      ) %}
+      <input type="radio" name="business" id="pick-{{ key }}"{% if loop.first %} checked{% endif %}><label class="chip" for="pick-{{ key }}">{{ businesses[key].name }}</label>
+      <figure class="tab">
+        <figcaption>{{ about }} <a href="/sample/{{ key }}?view=process">Open this demo</a></figcaption>
+        <div class="shot wide-shot" inert>
+          <p class="h1">{{ parts.lines(samples[key].where) }}</p>
+          {{ parts.process_line(samples[key]) }}
+        </div>
+      </figure>
+      {% endfor %}
     </div>
-    <iframe class="phone" src="/aaj" title="Atka running with a made-up team" loading="lazy"></iframe>
   </section>
 
   <section class="wide split">
     <div>
-      <h2>It is there to help, not to watch</h2>
-      <p>People who feel watched say “sab theek hai”, and then you learn nothing. So Atka has no attendance, no scores, no rankings and no location.</p>
+      <h2>What your workers can count on</h2>
+      <p>People only tell the truth on a call if the call is there to help them. These rules are fixed for every business.</p>
     </div>
     <ul class="promises">
-      <li>It calls only people who said yes, between 9 am and 8 pm.</li>
-      <li>It opens every call by saying that it is an AI.</li>
-      <li>Anyone can say “don’t call me again”, and it stops.</li>
-      <li>Not picking up is shown in grey. It is not a fault.</li>
-      <li>When Atka is unsure, it says so. It never guesses that someone is fine.</li>
+      <li>Only people who have agreed get a call.</li>
+      <li>Calls go out between 9 am and 8 pm.</li>
+      <li>The AI says that it's an AI when the call starts.</li>
+      <li>Anyone can ask it to stop calling, and it stops.</li>
+      <li>There are no scores, rankings, attendance or location tracking.</li>
+      <li>Missing a call is never held against anyone.</li>
     </ul>
   </section>
 
+  <section class="wide split" id="questions">
+    <h2>Common questions</h2>
+    <div class="questions">
+      {% for question, answer in (
+        ("Can I use it with real phone calls today?", "Not yet. You can try the demo, set up steps and check a list of people. Real phone calls are the next part being built, and this answer will change when they work."),
+        ("How long does a big team take?", "It calls four people at once. If each call takes 90 seconds, 40 people take about 15 minutes."),
+        ("What does a call cost?", "About ₹8 for a 90-second call, at the rates Sarvam listed in December 2026. Renting a phone number is ₹59 a month."),
+        ("What if someone doesn't pick up?", "They show up under “Did not pick up”, and you can call them once more in the same round."),
+        ("What if the answer isn't clear?", "They're marked “Not clear” and you get a button to call them yourself. Someone is marked “Fine” only when they've said what got done."),
+        ("My list has people who haven't agreed yet. Can I still add them?", "Yes. They're saved as “Waiting for a yes”, and no one calls them until you mark that they've agreed."),
+        ("What happens when a person moves to another step?", "Open their name on the Team screen and change the step. If you rename a step, everyone in it moves along with the new name."),
+      ) %}
+      <details><summary>{{ question }}</summary><p>{{ answer }}</p></details>
+      {% endfor %}
+    </div>
+  </section>
+
   <section class="wide split">
-    <div>
-      <h2>What runs it</h2>
-      <p>Atka is built on Sarvam’s models for Indian languages, for the Sarvam Year-End Hackathon.</p>
-    </div>
-    <div>
-      <dl class="parts">
-        <div><dt>Voice Agents</dt><dd>talks to each person on the phone.</dd></div>
-        <div><dt>Prism</dt><dd>reads the conversation and decides: stuck, fine or not clear.</dd></div>
-        <div><dt>Bulbul</dt><dd>speaks the day’s summary to the owner.</dd></div>
-      </dl>
-      {# Keep this true. Change it when M2 places a real call, and again when the test results are in. #}
-      <p class="status"><b>Where it stands today:</b> the screens and the sample round work. Real phone calls come next, then a test with volunteers who hide a problem. The result will go here, even if the second question does not help.</p>
-    </div>
+    <h2>Built on Sarvam</h2>
+    <dl class="parts">
+      <div><dt>Voice Agents</dt><dd>will hold the phone conversation.</dd></div>
+      <div><dt>Prism</dt><dd>will read the conversation and decide if the person is stuck, fine or not clear.</dd></div>
+      <div><dt>Bulbul</dt><dd>will read the day's summary aloud to you.</dd></div>
+    </dl>
   </section>
 </main>
 {% endblock %}
