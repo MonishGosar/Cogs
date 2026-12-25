@@ -4,19 +4,9 @@ const LIVE = { queued: "Agla number", calling: "Call ja raha hai", processing: "
 const CARDS = { urgent: "Abhi call karo", stuck: "Atka", unclear: "Saaf nahi" };
 const FOLDS = { fine: "Theek", no_answer: "Phone nahi uthaya", failed: "Call nahi laga" };
 
-const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let today = JSON.parse($("today").textContent);
 let timer;
-
-function el(tag, props, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props || {})) {
-    if (key in node) node[key] = value; else node.setAttribute(key, value);
-  }
-  node.append(...children.filter(Boolean));
-  return node;
-}
 
 // --- Drawing ---------------------------------------------------------------
 
@@ -110,14 +100,6 @@ function settle(list, places) {
     node.animate([{ transform: `translateY(${before.top - after.top}px)` }, { transform: "none" }],
       { duration: 400, easing: "cubic-bezier(.2, .8, .2, 1)" });
   }
-}
-
-let toastTimer;
-function toast(message, undo) {
-  clearTimeout(toastTimer);
-  $("toast").replaceChildren(message, ...(undo ? [el("button", { className: "quiet", type: "button", onclick: undo }, "Wapas lao")] : []));
-  $("toast").hidden = false;
-  toastTimer = setTimeout(() => { $("toast").hidden = true; }, 5000);
 }
 
 // --- Talking to the server --------------------------------------------------

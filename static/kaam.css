@@ -1,0 +1,49 @@
+/* Process screen: one thread runs through every step, and snaps where the work has stopped.
+   Down the page on a phone, across it on a computer. */
+.sky h1 { min-height: 2.2em; }
+.sky .topline a:first-child { margin-left: 0; }
+
+.work { margin-block: 0 1rem; padding: 0; list-style: none; }
+.step { position: relative; padding: 0 0 1.25rem 2.25rem; }
+.step h2 { font: 400 1.625rem/1.2 var(--display); }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-block: .25rem .5rem; }
+.by .badge { border-radius: 1rem; }
+.do { display: grid; justify-items: start; margin-top: 1rem; }
+.do .button { max-width: 22rem; }
+.do .quiet { padding-inline: 0; }
+
+/* The knot for each step, and the thread to the next one. */
+.step::before {
+  content: ""; position: absolute; left: 0; top: .5rem; z-index: 1; width: 1rem; height: 1rem;
+  border: 2px solid #8A8A8A; border-radius: 50%; background: var(--paper);
+}
+.step::after { content: ""; position: absolute; left: calc(.5rem - 1px); top: 1.5rem; bottom: -.5rem; width: 2px; background: var(--indigo); }
+.step:last-child::after { display: none; }
+.fine::before, .sorted::before { border-color: var(--leaf); background: var(--leaf); }
+.stopped::before { border-color: var(--saffron); background: var(--saffron); }
+.calling::before, .processing::before { border-color: var(--indigo); }
+
+.stopped::after { background: linear-gradient(transparent 2.75rem, var(--indigo) 0); }
+.snap { position: absolute; left: calc(.5rem - .75rem); top: 1.5rem; width: 1.5rem; height: 2.75rem; fill: none; stroke: var(--saffron); stroke-width: 2; stroke-linecap: round; }
+
+.badge.stopped, .badge.stuck, .badge.urgent { background: #FDE0C8; }
+.badge.sorted { background: var(--leaf-soft); color: var(--leaf); }
+
+.step summary { justify-content: flex-start; min-height: 3rem; color: var(--indigo); font-weight: 500; }
+.step summary::after { margin: 0; }
+.story { display: grid; gap: .625rem; padding: 0; list-style: none; }
+.story li { display: grid; grid-template-columns: 4.5rem 1fr; gap: .75rem; }
+.story b { font-weight: 600; }
+
+@media (min-width: 56rem) {
+  .work { display: flex; overflow-x: auto; margin-top: 1.5rem; padding-block: .75rem 1rem; }
+  .step { flex: 1 1 0; min-width: 8.5rem; padding: 2.25rem 1.25rem 0 0; }
+  .stopped { flex-grow: 2.4; min-width: 20rem; padding-right: 2.5rem; }
+  .step::before { top: 0; }
+  .step::after { left: 1rem; right: 0; top: calc(.5rem - 1px); bottom: auto; width: auto; height: 2px; }
+  .stopped::after { background: linear-gradient(90deg, transparent 2.75rem, var(--indigo) 0); }
+  .snap { left: 1.625rem; top: -.875rem; transform: rotate(-90deg); }
+  .step:not(.stopped) .story li { grid-template-columns: 1fr; gap: 0; }
+  .do { display: flex; align-items: center; gap: 1.25rem; }
+  .do .quiet { flex: none; }
+}

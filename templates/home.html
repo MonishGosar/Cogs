@@ -6,6 +6,7 @@
     <div class="topline">
       <span>Aaj, <span id="time">{{ today.time }}</span></span>
       {% if sample %}<span class="tag">Sample data</span>{% endif %}
+      <a href="/kaam">Kaam</a>
       <a href="/team">Team</a>
     </div>
     <h1 id="headline" aria-live="polite">{% for line in today.headline %}<span>{{ line }}</span> {% endfor %}</h1>
@@ -17,5 +18,6 @@
 {% endblock %}
 {% block script %}
 <script type="application/json" id="today">{{ today | tojson }}</script>
+<script src="/static/shared.js"></script>
 <script src="/static/app.js"></script>
 {% endblock %}

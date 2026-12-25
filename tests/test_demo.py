@@ -63,3 +63,20 @@ def test_every_link_on_the_landing_page_opens(visitor):
     links = set(re.findall(r'(?:href|src)="(/[^"]*)"', page))
     assert "/aaj" in links
     assert all(visitor.get(link).status_code == 200 for link in links)
+
+
+def test_the_process_screen_shows_the_steps_in_order_and_breaks_at_loom_2(visitor):
+    page = visitor.get("/kaam").text
+    places = [page.index(f"<h2>{task}</h2>") for task in ("Stock ginti", "Loom 2", "Rangai", "Silai", "Packing", "Delivery")]
+    assert places == sorted(places)
+    assert "Kaam Loom 2 par ruka hai." in page and page.count('class="snap"') == 1
+    assert "Asar Rangai par pad sakta hai." in page
+
+    visitor.post("/api/calls/2/sorted", json={"value": True})
+    assert 'class="snap"' not in visitor.get("/kaam").text
+
+
+def test_the_story_does_not_tell_today_before_the_call_ends():
+    suresh = lambda at: next(p for p in demo.build(1000 + at, started=1000)["people"] if p["name"] == "Suresh")
+    assert [when for when, _ in suresh(2)["story"]] == ["Kal"]
+    assert [when for when, _ in suresh(30)["story"]][:2] == ["Kal", "11 baje"]

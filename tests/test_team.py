@@ -69,7 +69,7 @@ def test_delete(owner):
 def test_strangers_see_only_the_sample_and_change_nothing(owner, visitor):
     add(owner)
     worker = db.list_workers()[0]["id"]
-    for page in ("/aaj", "/team", "/api/today"):
+    for page in ("/aaj", "/kaam", "/team", "/api/today"):
         assert "Asha" not in visitor.get(page).text and "Suresh" in visitor.get(page).text
     assert add(visitor, phone="9123456780").status_code == 403
     assert visitor.post(f"/api/workers/{worker}/stop").status_code == 403
@@ -91,10 +91,18 @@ def test_without_an_owner_key_nobody_is_the_owner(visitor, monkeypatch):
 
 def test_names_are_escaped(owner):
     add(owner, name="<script>alert(1)</script>", task="</script><b>")
-    for page in ("/aaj", "/team"):
+    for page in ("/aaj", "/kaam", "/team"):
         text = owner.get(page).text
         assert "<script>alert(1)" not in text and "</script><b>" not in text
 
 
 def test_owner_is_told_calls_are_not_ready(owner):
     assert owner.post("/api/rounds").status_code == 503
+
+
+def test_the_process_screen_follows_the_order_people_were_added(owner):
+    add(owner, name="Zoya", task="Cutting", phone="9123456781")
+    add(owner, name="Asha", task="Silai", phone="9123456782")
+    page = owner.get("/kaam").text
+    assert page.index("Cutting") < page.index("Silai")
+    assert "Aaj kisi se baat nahi hui." in page

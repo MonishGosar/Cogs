@@ -1,5 +1,4 @@
 /* The public page that explains Atka. Colours, type, buttons and the sky come from app.css. */
-.wide, .foot { width: 100%; max-width: 70rem; margin-inline: auto; padding-inline: 1.25rem; }
 main p, .lead { max-width: 34rem; }
 main section { padding-block: 3.5rem; }
 main section + section { border-top: 1px solid var(--line); }
@@ -10,7 +9,6 @@ h3 { font: 600 1.125rem/1.4 var(--words); }
 /* Opening: one call. The sky warms at the moment the truth comes out. */
 .hero { padding-block: 1rem 4rem; }
 .hero::before { opacity: 1; transform: scaleY(.85); animation: warm 1.4s 5s cubic-bezier(.2, .8, .2, 1) both; }
-.hero > .wide { position: relative; }
 .hero h1 { min-height: 0; padding-top: 0; font-size: clamp(2.5rem, 5.6vw, 4.25rem); line-height: 1.05; }
 .name { display: flex; align-items: baseline; gap: .75rem; padding-block: .75rem 1.5rem; }
 .name b { font: 400 1.75rem/1 var(--display); }
@@ -60,7 +58,6 @@ h3 { font: 600 1.125rem/1.4 var(--words); }
 
 .split { display: grid; gap: 2.5rem; }
 @media (min-width: 56rem) {
-  .wide, .foot { padding-inline: 2.5rem; }
   .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5rem; align-items: start; }
   main section { padding-block: 6rem; }
   .hero { padding-bottom: 6rem; }

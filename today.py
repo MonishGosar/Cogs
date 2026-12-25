@@ -67,3 +67,34 @@ def headline(people, count, running):
     if missed:
         return ["Koi atka nahi mila.", f"{say(missed)} se baat nahi hui."]
     return ["Sab theek.", "Aap apna kaam kijiye."]
+
+
+# --- The process screen ---------------------------------------------------
+
+def line(people):
+    """The same people, in the order the work passes from one to the next."""
+    return sorted(people, key=lambda p: p["step"])
+
+
+def where(steps):
+    """The process screen's headline: where the work has stopped."""
+    if not steps:
+        return ["Pehle apni team jodiye."]
+    if all(p["state"] == "none" for p in steps):
+        return ["Aaj kisi se baat nahi hui."]
+
+    answered = [p for p in steps if p["state"] == "done" and not p["sorted"]]
+    stopped = [p for p in answered if p["status"] in ("urgent", "stuck")]
+    out = []
+    if stopped:
+        place = f"{stopped[0]['task']} par" if len(stopped) == 1 else f"{say(len(stopped)).lower()} jagah"
+        out.append(f"Kaam {place} ruka hai.")
+    if any(p["state"] in LIVE for p in steps):
+        return [*out, "Baaki se pooch rahe hain." if out else "Sabse pooch rahe hain."]
+    if out:
+        return out
+
+    unsure = sum(p["status"] != "fine" for p in answered)
+    if unsure:
+        return ["Kaam kahin ruka nahi mila.", f"{say(unsure)} jagah pakka nahi."]
+    return ["Kaam chal raha hai."]

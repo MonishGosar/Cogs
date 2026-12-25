@@ -15,7 +15,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Run it
 
-- `uvicorn app:app --reload`, then open http://localhost:8000. `/` is the landing page, `/aaj` is the app. Without the owner's cookie, `/aaj` shows the sample team.
+- `uvicorn app:app --reload`, then open http://localhost:8000. `/` is the landing page, `/aaj` is the app, `/kaam` is the process screen. Without the owner's cookie, `/aaj` shows the sample team.
 - To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. A cookie remembers.
 - `pytest` before every commit.
 
@@ -26,6 +26,10 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **One dark button per screen**, on the first person who needs a call. It is the answer to "Kisko call karun?"
 - **Numbers in headlines are spoken words** ("Ek atka hai"), because the headline font's "1" reads as an "l".
 - "Sab theek" appears only when everyone was reached and nobody is stuck or unclear.
+
+- **`/kaam` shows the work as one thread** through every step. It snaps only after a step that is stuck or urgent, and joins again on "Ho gaya". Each step tells its story: Kal, what happened today, Ab, Aage.
+- A step's story shows what the worker said, never counts compared across days. That would be scoring.
+- Real steps follow the order people were added, and their story stays empty until M2 saves calls.
 
 ## The landing page
 

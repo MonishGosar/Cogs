@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/app.css">
 {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block page %}{% endblock %}">
 {% block body %}{% endblock %}
 <footer class="column foot">
   {% if sample %}<p>Atka aapki team ko phone karti hai, aur sirf unko dikhati hai jo atke hain. Yeh sample team hai, asli log nahi. <a href="/" target="_top">Atka kaise kaam karti hai?</a></p>{% endif %}

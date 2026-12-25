@@ -67,7 +67,8 @@ def landing(request: Request):
 # --- Home -----------------------------------------------------------------
 
 def owner_today():
-    people = [{**w, "state": "none", "status": None, "sorted": False}
+    # Steps follow the order people were added. Their story starts with the first real call (M2).
+    people = [{**w, "state": "none", "status": None, "sorted": False, "step": w["id"], "story": []}
               for w in db.list_workers() if not w["stopped_at"]]
     clock = datetime.now(db.IST).strftime("%I:%M %p").lstrip("0").lower()
     return today.build(people, clock, sample=False)
@@ -96,6 +97,14 @@ def current(request):
 @app.get("/aaj")
 def home(request: Request):
     return templates.TemplateResponse(request, "home.html", {"today": current(request)})
+
+
+@app.get("/kaam")
+def process(request: Request):
+    """The work as one line of steps: where it stopped, what happened there and what comes next."""
+    now = current(request)
+    steps = today.line(now["people"])
+    return templates.TemplateResponse(request, "kaam.html", {"today": now, "steps": steps, "where": today.where(steps)})
 
 
 @app.get("/api/today")

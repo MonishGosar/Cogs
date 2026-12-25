@@ -57,3 +57,22 @@ def test_sky_warms_with_more_people_and_fills_when_urgent():
     heats = [today.build([person("stuck")] * n, "", True)["heat"] for n in range(5)]
     assert heats == sorted(heats) and heats[-1] < 1
     assert today.build([person("urgent")], "", True)["heat"] == 1
+
+
+def where(*people):
+    return today.where([{**p, "task": f"Kaam{i}"} for i, p in enumerate(people)])
+
+
+def test_process_headline_names_the_place_that_stopped():
+    assert where(person("fine"), person("stuck")) == ["Kaam Kaam1 par ruka hai."]
+    assert where(person("urgent"), person("stuck")) == ["Kaam do jagah ruka hai."]
+    assert where(person("stuck"), person("fine", state="calling")) == ["Kaam Kaam0 par ruka hai.", "Baaki se pooch rahe hain."]
+
+
+def test_process_headline_does_not_claim_more_than_it_knows():
+    assert where(person("fine"), person("fine")) == ["Kaam chal raha hai."]
+    assert where(person("fine"), person("no_answer")) == ["Kaam kahin ruka nahi mila.", "Ek jagah pakka nahi."]
+    assert where(person("fine"), person("stuck", state="calling")) == ["Sabse pooch rahe hain."]
+    assert where(person("fine"), person("stuck", sorted=True)) == ["Kaam chal raha hai."]
+    assert where(person(None, state="none")) == ["Aaj kisi se baat nahi hui."]
+    assert where() == ["Pehle apni team jodiye."]
