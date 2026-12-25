@@ -1,11 +1,16 @@
 {# Pieces shared by the app and the landing page, so the landing page always shows the real screens. #}
 
-{% macro nav(page, sample, time="") %}
-<nav class="topline">
-  {% for key, title in (("today", "Today"), ("orders", "Orders"), ("team", "Team")) %}
-  <a href="/{{ key }}"{% if page == key %} aria-current="page"{% endif %}>{{ title }}</a>
-  {% endfor %}
-  {% if sample or time %}<span class="{{ 'tag' if sample }}">{% if sample %}Sample{{ ", " if time }}{% endif %}<span class="time">{{ time }}</span></span>{% endif %}
+{% macro nav(page, sample, known, time="") %}
+<nav class="topline app" aria-label="Main">
+  <a class="name" href="/">{{ brand }}</a>
+  <div class="links">
+    {% for key, title in screens.items() %}<a href="/{{ key }}"{% if page == key %} aria-current="page"{% endif %}>{{ title }}</a>
+    {% endfor %}
+  </div>
+  <div class="end">
+    {% if sample or time %}<span class="{{ 'tag' if sample }}">{% if sample %}Sample{{ ", " if time }}{% endif %}<span class="time">{{ time }}</span></span>{% endif %}
+    {% if sample %}<a href="/mine">{{ "My factory" if known else "Sign in" }}</a>{% endif %}
+  </div>
 </nav>
 {% endmacro %}
 
@@ -18,6 +23,66 @@
   {% for when, what in item.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
   {% if item.look == "sorted" %}<li><b>Now</b> <span>You marked this as sorted.</span></li>{% endif %}
 </ol>
+{% endmacro %}
+
+
+{# --- Dashboard: where everything stands, with a way to each screen --- #}
+
+{% macro dashboard_view(view, todo=()) %}
+{% if todo %}
+<section class="group">
+  <h2>Set up your factory</h2>
+  <ol class="rows apps">
+    {% for item in todo %}
+    <li class="row"><span><b>{{ item.name }}</b> <span class="said">{{ item.text }}</span></span>
+      {% if item.done %}<span class="aside">Done</span>
+      {% else %}<span class="do"><a class="button{{ '' if item == (todo | rejectattr('done') | first) else ' line' }}" href="{{ item.link }}">Open {{ screens[item.link[1:]] }}</a></span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% if not todo or view.orders or view.needs or view.following %}
+<ul class="counts">
+  {% for item in view.counts %}<li><a href="{{ item.link }}"><span>{{ item.name }}</span> <b>{{ item.number }}</b> <span class="aside">{{ item.of }}</span></a></li>{% endfor %}
+</ul>
+<div class="pair">
+  <section class="group">
+    <h2{% if view.needs %} class="sun"{% endif %}>Needs you</h2>
+    {% for item in view.needs[:1] %}{{ need(item, not todo) }}{% else %}<p class="aside">Nothing right now.</p>{% endfor %}
+    <p class="more"><a href="/today">{{ "See all " ~ view.needs | length if view.needs | length > 1 else "Open Today" }}</a></p>
+  </section>
+  <section class="group">
+    <h2>Next checks</h2>
+    {% if view.following %}
+    <ul class="rows">
+      {% for item in view.following[:3] %}<li class="chase" data-spot="{{ item.id }}"><b>{{ item.title }}</b> <span>{{ item.text }}</span> <span class="next">{{ item.next }}</span></li>{% endfor %}
+    </ul>
+    {% if view.following | length > 3 %}<p class="more"><a href="/today">See all {{ view.following | length }}</a></p>{% endif %}
+    {% else %}<p class="aside">No promises to check.</p>{% endif %}
+  </section>
+</div>
+<section class="group">
+  <h2>Orders</h2>
+  {% if view.orders %}
+  <ul class="rows">
+    {% for order in view.orders %}
+    <li class="lane">
+      <div>
+        <p><b>{{ order.title }}</b> <span class="aside">D{{ [order.due[1:], order.value] | select | join(", ") }}</span></p>
+        {% for text in (order.late, order.clash.text if order.clash) if text %}<p class="sun">{{ text }}</p>{% endfor %}
+        {% if order.stopped %}<p>Stuck at {{ order.stopped }}.</p>{% endif %}
+      </div>
+      <div>
+        <ol class="bars" aria-hidden="true">{% for step in order.line %}<li class="{{ step.look }}" style="--done: {{ step.percent }}%"></li>{% endfor %}</ol>
+        <p class="aside">{{ order.finished }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="aside">No orders yet.</p>{% endif %}
+  <p class="more"><a href="/orders">Open Orders</a></p>
+</section>
+{% endif %}
 {% endmacro %}
 
 

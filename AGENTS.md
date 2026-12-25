@@ -18,7 +18,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 ## Run it
 
 - `uvicorn app:app --reload`, then open http://localhost:8000. If a change to a `.py` file does not show, restart it.
-- `/` explains the product. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps.
+- `/` explains the product. `/dashboard` is where everything stands, and where signing in and the demo lead. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps.
 - Until someone signs in, every screen shows a made-up factory. `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
 - `.env.example` lists every setting. Without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
 - `python listen.py` runs real voice notes from `recordings/` through Sarvam and prints what the owner would see. It needs only `SARVAM_API_KEY`.
@@ -35,6 +35,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - `sarvam.py` is the only file that talks to Sarvam. It drops any number, name or time the words do not support.
 - Headlines say what people reported, never that all is well. People who were not called are counted out loud.
 - The owner's screen states facts. It never says that a worker first said something else.
+- `SCREENS` in `app.py` is the menu. Every app screen shows it, and the landing page links to each one, so add a new screen there.
 - `templates/_parts.html` draws the screens for the app and the landing page, so the landing page always shows the real ones.
 - `demo.py` plays the sample from the visitor's cookie. It stores nothing. Never present it as a test result.
 - **One dark button per screen**, on the first thing that needs the owner. **Numbers in headlines are words**, because the headline font's "1" reads as an "l".
@@ -60,6 +61,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 - Quiet. Pale steel by default, a soft warm tint at the top when someone is stuck, and the one dark button. No strong gradients.
 - The headline font is for page headlines only. Step names and everything else use Figtree.
+- The dashboard holds four counts, the first thing that needs the owner, the next checks and the orders. No scores, percentages or trends. A new owner sees only the setup list.
 - If a screen needs a second look to understand, take something away.
 
 ## Any kind of factory
@@ -110,6 +112,7 @@ Compose the spoken summary from a template, so it can only say what the database
 - **Pass the key to `SarvamAI(...)` explicitly.** Its default is read from the environment at import time, before `.env` is loaded.
 - **`interaction_id` contains a slash** (`20250920/1ae0...`) and goes into a URL path.
 - **The outbound webhook is unsigned and English only** (`en_text`). The worker's own words come from the analytics API: `List interactions` with `include_transcript=true` returns both languages, cached for 60 seconds.
+- **Sarvam is the voice, not the phone line.** The line is rented inside Sarvam (needs KYC, then a number for 30 days at a time) or brought from Twilio, Exotel and others. We use Twilio only for WhatsApp, because Sarvam's own WhatsApp channel is for enterprise customers.
 - **A phone call reports back only once it ends.** While it runs we know only "Calling", so that is all the screen says.
 - **An unknown interaction returns 200 with an empty list.** Treat empty as "not ready yet".
 - **Do Not Disturb numbers can fail** with a TRAI NDNC reason. Show `failure_reason`; it is not a no-answer.

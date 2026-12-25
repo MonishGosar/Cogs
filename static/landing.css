@@ -1,6 +1,6 @@
 /* The public page. Colours, type and buttons come from app.css, the thread from work.css. */
 .landing h1 { min-height: 0; padding-top: 0; font-size: clamp(2.125rem, 5vw, 3.25rem); }
-#how > h2, #questions > h2 { margin-bottom: 1.5rem; font: 400 1.875rem/1.2 var(--display); }
+#how > h2, #screens > h2, #questions > h2 { margin-bottom: 1.5rem; font: 400 1.875rem/1.2 var(--display); }
 h3 { margin-block: 1.25rem .25rem; font: 600 1.125rem/1.4 var(--words); }
 .landing main > section { padding-block: 2.5rem; }
 

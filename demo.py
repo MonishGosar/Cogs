@@ -152,7 +152,7 @@ def build(now, business=FIRST, started=None, later=None, sorted_ids=()):
             asked = items[call["after"]]
             asked.update({**call["changes"], "story": [*asked["story"], *[(today.clock(NOW), line) for line in told(call["changes"])]]})
         elif state:
-            extra.append({"id": 90 + call["id"], "name": call["name"], "step": "", "state": state})
+            extra.append({"id": 90 + call["id"], "name": call["name"], "step": "", "state": state, "extra": True})
     for call in shop["later"]:
         item, state = items[call["id"]], second.get(call["id"])
         if state == "done":

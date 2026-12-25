@@ -3,7 +3,7 @@
 {% block title %}Connected apps | {{ brand }}{% endblock %}
 {% block body %}
 <header class="wide plain">
-  {{ parts.nav(page, not me) }}
+  {{ parts.nav(page, sample, known) }}
   <h1>{{ parts.lines(["Connected apps."]) }}</h1>
 </header>
 <main class="wide">
@@ -30,7 +30,7 @@
   </ul>
   <p class="problem" id="problem" role="alert" hidden></p>
   <p class="aside">A connection lasts up to an hour, and we never save it. We read only what you ask for, when you ask for it.</p>
-  {% if not me %}<p><a href="/mine">Sign in to connect your apps</a></p>{% endif %}
+  {% if not me %}<p><a href="/mine">{{ "Go to my factory to connect apps" if known else "Sign in to connect your apps" }}</a></p>{% endif %}
 </main>
 {% endblock %}
 {% block script %}<script src="/static/apps.js"></script>{% endblock %}

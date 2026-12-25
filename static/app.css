@@ -36,7 +36,10 @@ b, dt { font-weight: 600; }
 .topline { display: flex; align-items: center; gap: 1rem; min-height: 3rem; }
 .topline a:not(.button) { display: inline-flex; align-items: center; min-height: 3rem; color: var(--ink); font-weight: 500; text-decoration: none; }
 .topline a:not(.button):hover, .topline [aria-current] { text-decoration: underline !important; text-underline-offset: .375rem; text-decoration-thickness: 2px; }
-.topline span:not(.time) { margin-left: auto; white-space: nowrap; }
+.app { flex-wrap: wrap; gap: 0 1rem; }
+.app .links { display: flex; order: 1; flex-basis: 100%; justify-content: space-between; gap: .5rem; overflow-x: auto; }
+.app .links a { font-size: .9375rem; }
+.app .end { display: flex; align-items: center; gap: 1rem; margin-left: auto; white-space: nowrap; }
 .tag { padding: .125rem .625rem; border-radius: 99px; background: rgb(255 255 255 / .7); font-size: .875rem; }
 .plain .tag { background: var(--steel); }
 
@@ -98,15 +101,29 @@ summary .who { margin-right: auto; }
 .badge { padding: .0625rem .625rem; border-radius: 1rem; background: #EDF0F3; }
 .badge.stuck, .badge.urgent { background: var(--warm); }
 
+/* Dashboard: four counts, then what needs the owner beside the next checks, then the orders. */
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-block: .5rem 1.5rem; }
+.counts a { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 .5rem; height: 100%; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none; }
+.counts a:hover { border-color: var(--thread); }
+.counts span:first-child { grid-column: 1 / -1; }
+.counts b { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
+.more a { display: inline-flex; align-items: center; min-height: 3rem; }
+.lane { display: grid; gap: .5rem; padding-block: 1rem; }
+.lane .sun::before { display: inline-block; margin-right: .5rem; }
+.bars { display: flex; gap: .25rem; margin-block: .5rem .25rem; }
+.bars li { flex: 1; height: .375rem; border-radius: 99px; background: linear-gradient(90deg, var(--fill, var(--thread)) var(--done), var(--line) 0); }
+
 .dock { position: sticky; bottom: 0; display: grid; justify-items: center; padding: 1.5rem 1.25rem 1rem; background: linear-gradient(transparent, var(--paper) 1.5rem); }
 .dock .button { max-width: 32rem; }
+.dashboard .dock, .orders .dock { display: none; }
 .foot { padding-block: 1.5rem 2rem; color: var(--muted); font-size: .9375rem; }
 .foot p + p { margin-top: .5rem; }
 
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
 .signin { display: grid; justify-items: start; gap: 1rem; max-width: 70rem; }
 .signin .button { max-width: 20rem; }
-.topline .name { margin-right: auto; font: 400 1.625rem/1 var(--display) !important; }
+.topline:not(.app) .name { margin-right: auto; }
+.topline .name { font: 400 1.625rem/1 var(--display) !important; }
 .apps .do { margin: 0; }
 .apps .button { min-width: 0; }
 .mail { margin-bottom: 1.25rem; }
@@ -123,6 +140,12 @@ summary .who { margin-right: auto; }
 @media (min-width: 56rem) {
   .wide, .foot { padding-inline: 2.5rem; }
   .topline { gap: 1.5rem; }
+  .app { flex-wrap: nowrap; }
+  .app .links { order: 0; flex-basis: auto; gap: 1.5rem; }
+  .app .links a { font-size: 1rem; }
+  .counts { grid-template-columns: repeat(4, 1fr); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; }
+  .lane { grid-template-columns: 1fr 1fr; gap: 2.5rem; }
   .sky h1 { min-height: 1.15em; }
   h1 span { display: inline-block; }
   .today main { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; gap: 1rem 2.5rem; padding-top: .5rem; }

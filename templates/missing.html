@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}{{ message }} | {{ brand }}{% endblock %}
+{% block body %}
+<header class="wide plain">
+  {{ parts.nav(page, false, known) }}
+  <h1>{{ parts.lines([message]) }}</h1>
+</header>
+<main class="wide signin">
+  <a class="button" href="/dashboard">Open the dashboard</a>
+  <p><a href="/">What is {{ brand }}?</a></p>
+</main>
+{% endblock %}

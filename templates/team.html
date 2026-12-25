@@ -3,7 +3,7 @@
 {% block title %}Team | {{ brand }}{% endblock %}
 {% block body %}
 <header class="wide plain">
-  {{ parts.nav(page, sample) }}
+  {{ parts.nav(page, sample, known) }}
   <h1>{{ parts.lines([say(size, "person", "people") ~ " on your team." if size else "Add your team."]) }}</h1>
 </header>
 <main class="wide">

@@ -73,7 +73,7 @@ def come_back(client, world, what="google", **changes):
 def signed_in(world, user=ASHA):
     client = browser()
     world.user = user
-    assert come_back(client, world).headers["location"] == "/today"
+    assert come_back(client, world).headers["location"] == "/dashboard"
     return client
 
 

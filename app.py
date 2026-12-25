@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as AnyHTTPException
 
 import connectors
 import db
@@ -44,6 +45,8 @@ templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, lan
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
 CANNOT_CALL = "Phone calls and WhatsApp aren't set up yet."
 LARGEST = 1_000_000  # bytes in one request
+SCREENS = {"dashboard": "Dashboard", "today": "Today", "orders": "Orders", "team": "Team", "steps": "Steps", "apps": "Apps"}
+templates.env.globals["screens"] = SCREENS
 
 
 # --- Who is looking -------------------------------------------------------
@@ -68,10 +71,15 @@ def account(request):
     """Who is signed in, or None for a stranger. It also points the database at their own file."""
     if "business" in request.cookies:  # looking at a sample hides the real factory
         return None
-    found = signin.current(request.cookies.get("session")) or key_holder(request)
+    found = holder(request)
     if found:
         db.FILE.set(found["file"])
     return found
+
+
+def holder(request):
+    """Who is signed in, even while they look at a sample."""
+    return signin.current(request.cookies.get("session")) or key_holder(request)
 
 
 def is_owner(request):
@@ -102,7 +110,7 @@ def owner_link(key: str, request: Request):
     token = key_token()
     if not token or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), token):
         raise HTTPException(404)
-    response = RedirectResponse("/today", status_code=303)
+    response = RedirectResponse("/dashboard", status_code=303)
     remember(response, request, "owner", token, days=365)
     response.delete_cookie("business")
     return response
@@ -111,8 +119,7 @@ def owner_link(key: str, request: Request):
 @app.get("/mine")
 def leave_sample(request: Request):
     """From a sample back to the owner's own factory."""
-    known = "session" in request.cookies or "owner" in request.cookies
-    response = RedirectResponse("/today" if known else "/sign-in", status_code=303)
+    response = RedirectResponse("/dashboard" if holder(request) else "/sign-in", status_code=303)
     response.delete_cookie("business")
     return response
 
@@ -121,7 +128,8 @@ def leave_sample(request: Request):
 
 @app.get("/sign-in")
 def sign_in_page(request: Request):
-    return page(request, "sign-in", "signin", ready=signin.ready("google"), problem="")
+    return page(request, "sign-in", "signin", ready=signin.ready("google"), problem="",
+                here=request.url.hostname in ("localhost", "127.0.0.1"))
 
 
 @app.get("/auth/start/{what}")
@@ -145,7 +153,7 @@ def finish(provider: str, request: Request, state: str = "", code: str = ""):
         raise HTTPException(404)
     asked, token = signin.finish(provider, state, request.cookies.get("asking"), code)
     if asked["purpose"] == "google":
-        response = RedirectResponse("/today", status_code=303)
+        response = RedirectResponse("/dashboard", status_code=303)
         remember(response, request, "session", signin.sign_in(signin.person(token, asked)), days=30)
         response.delete_cookie("business")
     else:
@@ -218,8 +226,8 @@ def summary_to_notion(request: Request):
 
 
 @app.get("/sample/{business}")
-def open_sample(business: str, request: Request, view: str = "today"):
-    if business not in demo.BUSINESSES or view not in ("today", "orders", "team", "steps"):
+def open_sample(business: str, request: Request, view: str = "dashboard"):
+    if business not in demo.BUSINESSES or view not in SCREENS:
         raise HTTPException(404)
     response = RedirectResponse(f"/{view}", status_code=303)
     remember(response, request, "business", business)
@@ -240,13 +248,23 @@ def forget_round(response):
 # --- Pages ----------------------------------------------------------------
 
 def page(request, name, template=None, **data):
-    return templates.TemplateResponse(request, f"{template or name}.html", {"page": name, "me": account(request), **data})
+    me = account(request)
+    return templates.TemplateResponse(request, f"{template or name}.html", {
+        "page": name, "me": me, "sample": not me and name in SCREENS, "known": bool(holder(request)), **data})
 
 
 @app.get("/")
 def landing(request: Request):
     """Explains the product to a stranger. It shows the real screens with the made-up teams."""
     return page(request, "landing", samples={key: demo.build(0, key) for key in demo.BUSINESSES})
+
+
+@app.get("/dashboard")
+def dashboard_page(request: Request):
+    """Where everything stands. A new owner sees what is left to set up."""
+    team, process = setup(request)
+    view = current(request)
+    return page(request, "dashboard", "screen", view=view, todo=today.setting_up(process["steps"], team, view["orders"]))
 
 
 @app.get("/today")
@@ -264,14 +282,14 @@ def orders_page(request: Request):
 @app.get("/team")
 def team_page(request: Request):
     team, process = setup(request)
-    return page(request, "team", sample=not is_owner(request), team=today.by_step(process["steps"], team),
+    return page(request, "team", team=today.by_step(process["steps"], team),
                 size=len(team), steps=process["steps"], apps=links(request), chat=chat(request))
 
 
 @app.get("/steps")
 def steps_page(request: Request):
     team, process = setup(request)
-    return page(request, "steps", sample=not is_owner(request), flow=process["flow"],
+    return page(request, "steps", flow=process["flow"],
                 steps=today.by_step(process["steps"], team))
 
 
@@ -445,6 +463,12 @@ def show_trouble(request: Request, error: Exception):
     return JSONResponse({"message": str(error)}, 503)
 
 
-@app.exception_handler(HTTPException)
-def show_http_error(request: Request, error: HTTPException):
-    return JSONResponse({"message": error.detail}, error.status_code)
+@app.exception_handler(AnyHTTPException)
+def show_http_error(request: Request, error: AnyHTTPException):
+    """A person who opened a wrong address sees a page with a way back. A script gets it as data."""
+    if request.method != "GET" or request.url.path.startswith(("/api/", "/static/")):
+        return JSONResponse({"message": error.detail}, error.status_code)
+    message = "This page doesn't exist." if error.status_code == 404 else error.detail
+    response = page(request, "missing", message=message)
+    response.status_code = error.status_code
+    return response

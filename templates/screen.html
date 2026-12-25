@@ -5,8 +5,8 @@
 {% block body %}
 <header class="sky" id="sky" style="--heat: {{ view.heat }}">
   <div class="wide">
-    {{ parts.nav(page, sample, view.time) }}
-    <h1 id="headline" aria-live="polite">{{ parts.lines(view.headline if page == "today" else view.orders_headline) }}</h1>
+    {{ parts.nav(page, sample, known, view.time) }}
+    <h1 id="headline" aria-live="polite">{{ parts.lines(view.orders_headline if page == "orders" else view.headline) }}</h1>
     <p id="note" class="note" hidden></p>
   </div>
 </header>
@@ -45,7 +45,7 @@
   {% endif %}
 </div>
 {% endif %}
-<main class="wide" id="live">{{ parts.today_view(view) if page == "today" else parts.orders_view(view, edit=not sample) }}</main>
+<main class="wide" id="live">{{ parts.dashboard_view(view, todo) if page == "dashboard" else parts.today_view(view) if page == "today" else parts.orders_view(view, edit=not sample) }}</main>
 <div class="dock" id="dock" data-sample="{{ sample | lower }}" data-running="{{ 'yes' if view.running else 'no' }}">
   {% if page == "today" %}
   {% if view.headline[0].startswith("Add your team") %}<a class="button" href="/steps">Set up your factory</a>

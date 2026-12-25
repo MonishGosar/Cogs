@@ -18,12 +18,14 @@
       <a class="name" href="/">{{ brand }}</a>
       <a href="#how">How it works</a>
       <a class="far" href="#questions">Questions</a>
-      <a href="/mine">Sign in</a>
+      <a href="/mine">{{ "My factory" if known else "Sign in" }}</a>
     </nav>
     <div class="intro">
       <h1>{{ brand }} follows up on your factory orders until the work is done.</h1>
       <p class="lead">It asks your supervisors and outside workshops by phone or WhatsApp, in their own language. It remembers what each person promised and checks again on time. You step in only when it can't settle something.</p>
-      <a class="button" href="/sample/jewellery">Try the demo</a>
+      {% if known %}<a class="button" href="/mine">Open my factory</a>
+      <a class="quiet" href="/sample/jewellery">Try the demo</a>
+      {% else %}<a class="button" href="/sample/jewellery">Try the demo</a>{% endif %}
       <p class="aside">The demo factory is made up. Phone calls aren't live yet.</p>
     </div>
   </div>
@@ -71,6 +73,22 @@
         <p>You hear about it when a promise slips to another day, when nobody will own a problem, or when it's dangerous.</p>
       </li>
     </ol>
+  </section>
+
+  <section class="wide" id="screens">
+    <h2>What you can open in the demo</h2>
+    <ul class="rows">
+      {% for key, text in (
+        ("dashboard", "Where everything stands: what needs you, the next checks, and every order."),
+        ("today", "What needs you now, and what " ~ brand ~ " is following up."),
+        ("orders", "How far each order is, step by step."),
+        ("team", "Who answers for each step, and in which language."),
+        ("steps", "The stages your work goes through."),
+        ("apps", "WhatsApp, Google Drive, Gmail, Outlook and Notion."),
+      ) %}
+      <li class="row"><a href="/sample/jewellery?view={{ key }}"><b>{{ screens[key] }}</b></a> <span class="said">{{ text }}</span></li>
+      {% endfor %}
+    </ul>
   </section>
 
   <section class="wide" id="questions">

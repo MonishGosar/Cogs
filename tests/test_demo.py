@@ -87,11 +87,11 @@ def test_another_factory_starts_with_a_clean_round(visitor):
 @pytest.mark.parametrize("value", ["abc", "nan", "inf", "-1e20", "9e99", "x.2.;", "9" * 3000])
 def test_bad_cookies_do_not_break_the_page(visitor, value):
     visitor.cookies.update({"session": value, "owner": value, "asking": value, "demo_started": value, "demo_later": value, "demo_sorted": value, "business": value})
-    for page in ("/today", "/orders", "/team"):
+    for page in PAGES:
         assert visitor.get(page).status_code == 200
 
 
-PAGES = ("/", "/today", "/orders", "/team", "/steps", "/apps", "/sign-in")
+PAGES = ("/", "/dashboard", "/today", "/orders", "/team", "/steps", "/apps", "/sign-in")
 
 
 def test_every_link_opens(visitor):

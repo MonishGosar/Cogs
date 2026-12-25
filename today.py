@@ -164,6 +164,8 @@ def order_view(order, items, steps, flow, now):
         "id": order["id"], "title": f"{count(target)} {order['what']}", "due": f"due {day(order['due'], today)}",
         "value": rupees(order["value"]) if order.get("value") else "",
         "line": line, "late": late(order, line, today), "clash": clash(line) if flow else None,
+        "stopped": " and ".join(", ".join(step["name"] for step in line if step["look"] == "stopped").rsplit(", ", 1)),
+        "finished": f"{line[-1]['count']} done at {line[-1]['name']}" if flow and line else "",
     }
 
 
@@ -239,7 +241,32 @@ def build(orders, items, now, sample, steps=(), flow=True):
     view["heat"] = 1 if any(i["look"] == "urgent" for i in view["needs"]) else min(0.9, 0.35 + 0.2 * len(view["needs"])) if view["needs"] else 0
     view["headline"] = headline(view)
     view["orders_headline"] = orders_headline(cards)
+    view["counts"] = counts(view, items)
     return view
+
+
+def counts(view, items):
+    """The dashboard's four numbers, each with the screen that explains it."""
+    # Someone called only to confirm another person's answer is not one more person to hear from.
+    asked = [item for item in items if not item.get("extra")]
+    answered = sum(item["state"] == "done" and item.get("status") not in ("no_answer", "failed", "asked") for item in asked)
+    orders = len(view["orders"])
+    return [
+        {"name": "Needs you", "number": len(view["needs"]), "of": "", "link": "/today"},
+        {"name": "Being followed up", "number": len(view["following"]), "of": "", "link": "/today"},
+        {"name": "May be late", "number": sum(bool(o["late"]) for o in view["orders"]), "of": f"of {orders} {'order' if orders == 1 else 'orders'}", "link": "/orders"},
+        {"name": "Have answered", "number": answered, "of": f"of {len(asked)} {'person' if len(asked) == 1 else 'people'}", "link": "/today"},
+    ]
+
+
+def setting_up(steps, people, orders):
+    """What a new owner still has to do, in order. Empty once all of it is done."""
+    todo = [
+        {"name": "Set your steps", "text": "The stages every order goes through.", "link": "/steps", "done": bool(steps)},
+        {"name": "Add your team", "text": "One person for each step is enough.", "link": "/team", "done": bool(people)},
+        {"name": "Add your first order", "text": "How many, and when it is due.", "link": "/orders", "done": bool(orders)},
+    ]
+    return [] if all(item["done"] for item in todo) else todo
 
 
 def order_line(card):
