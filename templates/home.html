@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set sample = today.sample %}
+{% block body %}
+<header class="sky" id="sky" style="--heat: {{ today.heat }}">
+  <div class="column">
+    <div class="topline">
+      <span>Aaj, <span id="time">{{ today.time }}</span></span>
+      {% if sample %}<span class="tag">Sample data</span>{% endif %}
+      <a href="/team">Team</a>
+    </div>
+    <h1 id="headline" aria-live="polite">{% for line in today.headline %}<span>{{ line }}</span> {% endfor %}</h1>
+    <p id="note" class="note" hidden></p>
+  </div>
+</header>
+<main class="column" id="people"></main>
+<div class="dock"><div class="column"><button id="call-all" class="button" type="button">Sabko call karo</button></div></div>
+{% endblock %}
+{% block script %}
+<script type="application/json" id="today">{{ today | tojson }}</script>
+<script src="/static/app.js"></script>
+{% endblock %}

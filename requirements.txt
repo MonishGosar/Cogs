@@ -1,0 +1,6 @@
+sarvamai>=0.1.43
+fastapi
+uvicorn
+jinja2
+httpx
+pytest

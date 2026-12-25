@@ -13,6 +13,20 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - Explain in simple words, the deciding point first.
 - Report test results exactly as they came out, including when the follow-up question does not help.
 
+## Run it
+
+- `uvicorn app:app --reload`, then open http://localhost:8000. Anyone who opens it sees the sample team.
+- To see your own team, set `OWNER_KEY` in `.env` and open `/owner/<that key>` once. A cookie remembers.
+- `pytest` before every commit.
+
+## How the screens decide
+
+- `today.py` turns people into the headline, the order and the sky. `static/app.js` only draws what it is given, so new rules go in `today.py` with a test.
+- `demo.py` works out a visitor's sample round from their own cookie. It stores nothing and never reads the database.
+- **One dark button per screen**, on the first person who needs a call. It is the answer to "Kisko call karun?"
+- **Numbers in headlines are spoken words** ("Ek atka hai"), because the headline font's "1" reads as an "l".
+- "Sab theek" appears only when everyone was reached and nobody is stuck or unclear.
+
 ## Lines we hold
 
 - **The repo is public.** Names, numbers and transcripts in it are fictional. Secrets live in `.env`, which only Monish edits; code reads them from the environment and never prints them.
@@ -44,6 +58,7 @@ Compose the spoken summary from a template, so it can only say what the database
 - **Pass the key to `SarvamAI(...)` explicitly.** Its default is read from the environment at import time, before `.env` is loaded.
 - **`interaction_id` contains a slash** (`20250920/1ae0...`) and goes into a URL path.
 - **The outbound webhook is unsigned and English only** (`en_text`). The worker's own words come from the analytics API: `List interactions` with `include_transcript=true` returns both languages, cached for 60 seconds.
+- **A phone call reports back only once it ends.** While it runs we know "Call ja raha hai", so that is all the screen says.
 - **An unknown interaction returns 200 with an empty list.** Treat empty as "not ready yet".
 - **Do Not Disturb numbers can fail** with a TRAI NDNC reason. Show `failure_reason`; it is not a no-answer.
 - **The web SDK is `@sarvam/voice-agents-sdk`.** `sarvam-conv-ai-sdk` is its old name. Our proxy needs one route, `GET {baseUrl}orgs/{org}/workspaces/{ws}/apps/{app}/url`; audio then goes straight to Sarvam.

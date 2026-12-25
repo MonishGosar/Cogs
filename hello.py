@@ -1,23 +1,17 @@
 """One chat call to Sarvam, to prove the key works.
 
-Setup:  pip install sarvamai   (then paste your key into .env)
+Setup:  pip install -r requirements.txt   (then paste your key into .env)
 Run:    python hello.py
 """
 import os
 import sys
-from pathlib import Path
 
 from sarvamai import SarvamAI
 
-sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+from settings import load_env
 
-# Load .env without another dependency. utf-8-sig because Notepad may add a BOM.
-env_file = Path(__file__).with_name(".env")
-if env_file.exists():
-    for line in env_file.read_text(encoding="utf-8-sig").splitlines():
-        name, sep, value = line.partition("=")
-        if sep and not name.lstrip().startswith("#"):
-            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+load_env()
 
 key = os.environ.get("SARVAM_API_KEY")
 if not key:

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Team | Atka?{% endblock %}
+
+{% macro fields(p, prefix) %}
+<label for="{{ prefix }}-name">Naam</label>
+<input id="{{ prefix }}-name" name="name" value="{{ p.name }}" autocomplete="off" required>
+<label for="{{ prefix }}-phone">Mobile number</label>
+<input id="{{ prefix }}-phone" name="phone" value="{{ p.phone }}" type="tel" inputmode="tel" autocomplete="off" required>
+<label for="{{ prefix }}-language">Kis bhasha mein baat karein?</label>
+<select id="{{ prefix }}-language" name="language">
+  {% for language in languages %}<option{% if language == p.language %} selected{% endif %}>{{ language }}</option>{% endfor %}
+</select>
+<label for="{{ prefix }}-task">Aaj ka kaam</label>
+<input id="{{ prefix }}-task" name="task" value="{{ p.task }}" autocomplete="off" required>
+{% endmacro %}
+
+{% block body %}
+<header class="column plain">
+  <div class="topline">
+    <a href="/">Wapas</a>
+    {% if sample %}<span class="tag">Sample data</span>{% endif %}
+  </div>
+  <h1>{% if workers %}<span>Aapki team mein {{ say(workers | length) | lower }} naam {{ 'hai' if workers | length == 1 else 'hain' }}.</span>{% else %}<span>Pehle apni team jodiye.</span>{% endif %}</h1>
+</header>
+<main class="column">
+  {% if workers %}
+  <ul class="rows">
+    {% for p in workers %}
+    <li>
+      <details>
+        <summary>
+          <span class="who"><b>{{ p.name }}</b> <span>{{ p.task }}</span></span>
+          <span class="aside">{% if p.stopped_at %}Call band hai{% else %}{{ p.language }}{% endif %}</span>
+        </summary>
+        <form data-id="{{ p.id }}" novalidate>
+          {{ fields(p, "p" ~ p.id) }}
+          {% if p.stopped_at %}
+          <label class="tick"><input type="checkbox" name="consent"> <span>Inhone AI call ke liye phir se haan kaha hai.</span></label>
+          {% endif %}
+          <p class="problem" role="alert" hidden></p>
+          <button class="button line" type="submit">Badlav save karo</button>
+          <div class="pair">
+            {% if not p.stopped_at %}<button class="quiet" type="button" data-do="stop">Call band karo</button>{% endif %}
+            <button class="quiet" type="button" data-do="delete" data-name="{{ p.name }}">Hatao</button>
+          </div>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <section class="card">
+    <h2>Naya naam jodiye</h2>
+    <form novalidate>
+      {{ fields({"name": "", "phone": "", "language": "Hindi", "task": ""}, "new") }}
+      <label class="tick"><input type="checkbox" name="consent"> <span>Inhone AI call ke liye haan kaha hai.</span></label>
+      <p class="problem" role="alert" hidden></p>
+      <button class="button" type="submit">Team mein jodo</button>
+    </form>
+  </section>
+</main>
+{% endblock %}
+{% block script %}<script src="/static/team.js"></script>{% endblock %}

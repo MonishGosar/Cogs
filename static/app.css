@@ -1,0 +1,140 @@
+:root {
+  --ink: #1F1F1F;
+  --muted: #666666;
+  --indigo: #212191;
+  --night-top: #3A3F5C;
+  --night-bottom: #1E2033;
+  --saffron: #F97B1C;
+  --peri: #C5D0FF;
+  --leaf: #385418;
+  --leaf-soft: #E3F1D8;
+  --line: #E6E6E6;
+  --paper: #FCFCFC;
+  --words: "Figtree", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --display: "Marcellus", "Tiro Devanagari Hindi", "Noto Sans Gujarati", serif;
+  --settle: 400ms cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--words); }
+.column { width: 100%; max-width: 34rem; margin-inline: auto; padding-inline: 1.25rem; }
+a { color: var(--indigo); }
+:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
+
+/* The sky is the status: calm periwinkle, with saffron rising as people get stuck. */
+.sky {
+  position: relative;
+  overflow: hidden;
+  padding-block: .5rem 3.5rem;
+  background: linear-gradient(var(--peri), var(--paper));
+}
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--saffron), #FFB27A 38%, #F6D0C0 66%, transparent);
+  opacity: min(1, var(--heat) * 2);
+  transform: scaleY(calc(.3 + var(--heat) * .7));
+  transform-origin: top;
+  transition: transform var(--settle), opacity var(--settle);
+}
+.sky > .column { position: relative; }
+
+.topline { display: flex; align-items: center; gap: .75rem; min-height: 3rem; }
+.topline a { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 500; }
+.sky .topline a { margin-left: auto; color: var(--ink); }
+.plain .topline .tag { margin-left: auto; }
+.tag { padding: .125rem .625rem; border-radius: 99px; background: rgb(255 255 255 / .7); font-size: .875rem; }
+.plain .tag { background: var(--peri); }
+
+h1 { font: 400 clamp(2.25rem, 11vw, 3.25rem)/1.1 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.sky h1 { min-height: 3.3em; padding-top: 1rem; }
+.plain h1 { padding-block: 1rem 1.5rem; }
+h1 span { display: block; }
+.note { margin-top: 1rem; }
+
+h2 { font: 600 1rem/1.5 var(--words); }
+.group { margin-bottom: 1.5rem; }
+.group > h2 { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.sun::before { content: ""; width: .75rem; height: .75rem; border-radius: 50%; background: var(--saffron); }
+
+/* One card per person who needs the owner. */
+.card { padding: 1.25rem 1.25rem .5rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.card + .card { margin-top: .75rem; }
+.card header { display: flex; justify-content: space-between; gap: 1rem; }
+.card header b { font-weight: 600; }
+.aside { color: var(--muted); }
+.what { margin-top: .25rem; font-size: 1.25rem; line-height: 1.35; }
+.need { margin-top: .5rem; }
+blockquote {
+  margin-block: 1rem 1.25rem;
+  font: 400 1.375rem/1.5 "Tiro Devanagari Hindi", "Noto Sans Gujarati", var(--words);
+}
+
+.button {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 3.25rem; padding: .5rem 1.25rem;
+  border: 1px solid transparent; border-radius: 99px;
+  background: linear-gradient(var(--night-top), var(--night-bottom)) border-box; color: #fff;
+  font: 600 1.0625rem/1.2 var(--words); text-decoration: none; cursor: pointer;
+}
+.button.line { border-color: #BDBDBD; background: #fff; color: var(--ink); }
+.button:disabled { border-color: var(--line); background: #F1F1F1; color: var(--muted); cursor: default; }
+.quiet {
+  min-height: 3rem; padding: 0 .25rem; border: 0; background: none;
+  color: var(--indigo); font: 500 1rem var(--words); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.card > .quiet { margin-top: .25rem; padding-inline: 0; }
+
+/* Everyone else: one quiet line each. */
+.rows { padding: 0; border-block: 1px solid var(--line); list-style: none; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 3.5rem; padding-block: .5rem; }
+.who span { margin-left: .375rem; color: var(--muted); }
+.who b { font-weight: 600; }
+.said { width: 100%; }
+
+details > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; cursor: pointer; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after {
+  content: ""; flex: none; width: .5rem; height: .5rem; margin-inline: auto .25rem;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+details[open] > summary::after { transform: rotate(-135deg); }
+.rows summary::after { margin-left: 0; }
+.rows summary .who { margin-right: auto; }
+.fold { border-top: 1px solid var(--line); font-weight: 600; }
+.fold .rows { border-block: 0; font-weight: 400; }
+.badge { padding: .125rem .75rem; border-radius: 99px; background: #EFEFEF; }
+.badge.fine { background: var(--leaf-soft); color: var(--leaf); }
+
+.dock { position: sticky; bottom: 0; padding-block: 1.5rem 1rem; background: linear-gradient(transparent, var(--paper) 1.5rem); }
+.foot { padding-block: 1.5rem 2rem; color: var(--muted); font-size: .9375rem; }
+.foot p + p { margin-top: .5rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 1rem; width: max-content; max-width: calc(100vw - 2rem);
+  padding: .5rem 1.25rem; min-height: 3rem; border-radius: 16px; background: var(--night-bottom); color: #fff;
+}
+.toast .quiet { color: #fff; }
+
+/* Team */
+form { display: grid; gap: .375rem; padding-block: .5rem 1rem; }
+.card form { padding-bottom: .75rem; }
+label { margin-top: .5rem; font-weight: 500; }
+input:not([type=checkbox]), select {
+  width: 100%; min-height: 3rem; padding: .5rem .875rem;
+  border: 1px solid #949494; border-radius: 10px; background: #fff; color: var(--ink); font: 1rem var(--words);
+}
+.tick { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 400; }
+.tick input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--indigo); }
+form .button { margin-top: .75rem; }
+.problem { padding: .625rem .875rem; border-radius: 10px; background: #FDE9DA; }
+.pair { display: flex; justify-content: space-between; }
+main > .rows { margin-bottom: 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky::before { transition: none; }
+}
