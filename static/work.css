@@ -3,35 +3,41 @@
 .edit { padding-bottom: .5rem; }
 .work { margin-bottom: 1rem; }
 .step { position: relative; padding: 0 0 1.25rem 2.25rem; }
-.step h2 { font: 400 1.625rem/1.2 var(--display); }
-.person { margin-top: .5rem; }
-.person + .person { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
-.by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-bottom: .25rem; }
+.step h2 { font: 600 1.125rem/1.5rem var(--words); padding-top: .25rem; }
+.person { margin-top: .25rem; }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; margin-bottom: .25rem; }
 
 /* The knot for each step, and the thread to the next one. */
 .step::before {
   content: ""; position: absolute; left: 0; top: .5rem; z-index: 1; width: 1rem; height: 1rem;
-  border: 2px solid #8A8A8A; border-radius: 50%; background: var(--paper);
+  border: 2px solid var(--thread); border-radius: 50%; background: var(--paper);
 }
-.step::after { content: ""; position: absolute; left: calc(.5rem - 1px); top: 1.5rem; bottom: -.5rem; width: 2px; background: var(--indigo); }
+.step::after { content: ""; position: absolute; left: calc(.5rem - 1px); top: 1.5rem; bottom: -.5rem; width: 2px; background: var(--thread); }
 .step:last-child::after, .apart .step::after { display: none; }
-.step.fine::before, .step.sorted::before { border-color: var(--leaf); background: var(--leaf); }
-.stopped::before { border-color: var(--saffron); background: var(--saffron); }
-.step.calling::before, .step.processing::before { border-color: var(--indigo); }
-.stopped::after { background: linear-gradient(transparent 2.75rem, var(--indigo) 0); }
-.snap { position: absolute; left: -.25rem; top: 1.5rem; width: 1.5rem; height: 2.75rem; fill: none; stroke: var(--saffron); stroke-width: 2; stroke-linecap: round; }
+.step.fine::before, .step.sorted::before { border-color: #7F9A72; background: #7F9A72; }
+.stopped::before { border-color: var(--ember); background: var(--ember); }
+.step.calling::before, .step.processing::before { border-color: var(--link); }
+.stopped::after { background: linear-gradient(transparent 2.75rem, var(--thread) 0); }
+.snap { position: absolute; left: -.25rem; top: 1.5rem; width: 1.5rem; height: 2.75rem; fill: none; stroke: var(--ember); stroke-width: 2; stroke-linecap: round; }
 
-.step summary { justify-content: flex-start; gap: .625rem; min-height: 3rem; color: var(--indigo); font-weight: 500; white-space: nowrap; }
+.step summary { justify-content: flex-start; gap: .5rem; min-height: 3rem; color: var(--link); white-space: nowrap; }
+.step summary > span { color: var(--muted); }
+.step summary > .fine, .step summary > .sorted { color: var(--leaf); }
+.step details.person { margin-top: 0; }
+details.person > summary { color: var(--ink); white-space: normal; }
 .story { display: grid; gap: .625rem; padding-bottom: .5rem; }
 .story li { display: grid; grid-template-columns: 5rem 1fr; gap: .75rem; }
+.story b { font-weight: 500; color: var(--muted); }
 
 @media (min-width: 56rem) {
   .work:not(.down) { display: flex; overflow-x: auto; margin-top: 1rem; padding-block: .75rem 1rem; }
-  .work:not(.down) > .step { flex: 1 1 0; min-width: 9rem; padding: 2.25rem 1.25rem 0 0; }
-  .work:not(.down) > .stopped { flex-grow: 2.4; min-width: 19rem; padding-right: 2.5rem; }
+  .work:not(.down) > .step { flex: 1 1 0; min-width: 7.5rem; padding: 1.75rem 1rem 0 0; }
+  .work:not(.down) > .stopped { flex-grow: 2.4; min-width: 15rem; padding-right: 1.5rem; }
+  .work:not(.down) details.person > summary { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; margin-bottom: .5rem; }
+  .work:not(.down) details.person > summary b { grid-column: 1 / -1; }
   .work:not(.down) > .step::before { top: 0; }
   .work:not(.down) > .step::after { left: 1rem; right: 0; top: calc(.5rem - 1px); bottom: auto; width: auto; height: 2px; }
-  .work:not(.down) > .stopped::after { background: linear-gradient(90deg, transparent 2.75rem, var(--indigo) 0); }
+  .work:not(.down) > .stopped::after { background: linear-gradient(90deg, transparent 2.75rem, var(--thread) 0); }
   .work:not(.down) .snap { left: 1.625rem; top: -.875rem; transform: rotate(-90deg); }
   .work:not(.down) .step:not(.stopped) .story li { grid-template-columns: 1fr; gap: 0; }
   .work:not(.down) .do .button { flex-basis: 10rem; }
@@ -43,18 +49,18 @@ input:not([type=checkbox], [type=radio], [type=file]), select, textarea {
   width: 100%; min-height: 3rem; padding: .5rem .875rem;
   border: 1px solid #949494; border-radius: 10px; background: #fff; color: var(--ink); font: 400 1rem/1.5 var(--words);
 }
-input[type=checkbox], input[type=radio] { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--indigo); }
+input[type=checkbox], input[type=radio] { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--link); }
 fieldset { min-width: 0; padding: 0 0 2rem; border: 0; }
 legend { padding: 0 0 .75rem; font-weight: 600; }
-.problem { margin-block: .75rem; padding: .625rem .875rem; border-radius: 10px; background: var(--peach); }
+.problem { margin-block: .75rem; padding: .625rem .875rem; border-radius: 10px; background: var(--warm); }
 .tick { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 400; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chip { display: inline-flex; align-items: center; min-height: 3rem; padding: .25rem 1.125rem; border: 1px solid #BDBDBD; border-radius: 99px; background: #fff; color: var(--ink); font: 500 1rem var(--words); cursor: pointer; }
 
 #steps .button { max-width: 20rem; }
 .picks { display: grid; gap: .75rem; }
-.pick { display: flex; gap: .875rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-weight: 400; cursor: pointer; }
-.pick:has(:checked) { border-color: var(--indigo); box-shadow: inset 0 0 0 1px var(--indigo); }
+.pick { display: flex; gap: .875rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 400; cursor: pointer; }
+.pick:has(:checked) { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
 .pick b { display: block; }
 #list .step { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding-bottom: .75rem; }
 #list .step::before { top: 1rem; }
@@ -66,7 +72,7 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
 .add[open] { padding-bottom: 1.25rem; }
 .add textarea { display: block; margin-top: .5rem; }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.file:focus-within { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.file:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
 #checked { margin-top: 1.5rem; }
 .found { margin-block: .5rem 1rem; }
 .found li { padding-block: .75rem; border-top: 1px solid var(--line); }

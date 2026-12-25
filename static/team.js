@@ -4,10 +4,10 @@ const $ = (id) => document.getElementById(id);
 const KEYS = ["name", "phone", "step", "task", "language"];
 // Numbers that start with 00000 cannot ring anyone.
 const EXAMPLE = `Name, Phone, Team, Work, Language
-Asha, 00000 00011, Stitching, Buttons, Marathi
-Bharat, 00000 00012, Packing, Labels, Gujarati
+Asha, 00000 00011, Cutting, Shear 2, Marathi
+Bharat, 00000 00012, Dispatch, Loading, Gujarati
 Celine, 00000 00013, Quality check, Final check, English
-Dinesh, 0000 14, Weaving, Loom 3, Hindi`;
+Dinesh, 0000 14, Rolling, Stand 2, Hindi`;
 
 async function ask(url, method, body, problem) {
   let message = "No internet right now. Please try again.";

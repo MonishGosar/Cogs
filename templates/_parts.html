@@ -55,7 +55,7 @@
 {% set group = view.people | selectattr("look", "equalto", look) | list %}
 {% if group %}
 <details class="fold" data-key="{{ look }}">
-  <summary><span class="badge {{ look }}">{{ words[look] }} ({{ group | length }})</span></summary>
+  <summary><span>{{ words[look] }} <span class="aside">{{ group | length }}</span></span></summary>
   <ul class="rows">
     {% for p in group %}
     <li class="row" data-spot="{{ p.id }}">
@@ -79,8 +79,8 @@
   {% for step in view.steps %}
   {% set stopped = step.look in ("urgent", "stuck") %}
   {% set after = loop.nextitem.name if view.flow and loop.nextitem and loop.nextitem.name else "" %}
-  {% set loud = step.people | selectattr("look", "in", ("urgent", "stuck", "unclear")) | list %}
-  {% set quiet = step.people | rejectattr("look", "in", ("urgent", "stuck", "unclear")) | list %}
+  {% set loud = step.people | selectattr("look", "in", ("urgent", "stuck")) | list %}
+  {% set quiet = step.people | rejectattr("look", "in", ("urgent", "stuck")) | list %}
   <li class="step {{ step.look }}{{ ' stopped' if stopped }}">
     {% if stopped and after %}{{ snap() }}{% endif %}
     <h2>{{ step.name or "No step yet" }}</h2>
@@ -103,24 +103,37 @@
 {% macro snap() %}<svg class="snap" viewBox="0 0 24 44" aria-hidden="true"><path d="M12 0c0 7 0 9 5 12s-1 8-4 4"/><path d="M12 44c0-7 0-9-5-12s1-8 4-4"/></svg>{% endmacro %}
 
 
+{# Someone who is stuck is shown in full. Everyone else is one line that opens. #}
 {% macro person(p, step, after, ns) %}
 {% set stuck = p.look in ("urgent", "stuck") %}
+{% if stuck %}
 <div class="person" data-spot="{{ p.id }}">
   <p class="by"><b>{{ p.name }}</b> <span class="badge {{ p.look }}">{{ words[p.look] }}</span></p>
-  {% if p.state == "done" and p.text %}<p class="{{ 'what' if stuck }}">{{ p.text }}</p>{% endif %}
-  {% if stuck %}{{ actions(p, ns) }}{% endif %}
-  {% if p.story %}
-  <details data-key="story-{{ p.id }}"{% if stuck %} open{% endif %}>
+  <p class="what">{{ p.text }}</p>
+  {{ actions(p, ns) }}
+  <details data-key="story-{{ p.id }}" open>
     <summary>What happened</summary>
-    <ol class="story">
-      {% for when, what in p.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
-      {% if p.look == "sorted" %}<li><b>Now</b> <span>Sorted.</span></li>{% endif %}
-      {% if stuck and p.need %}<li><b>Now</b> <span>Needs {{ p.need }}.</span></li>{% endif %}
-      {% if stuck and after %}<li><b>Next</b> <span>This can hold up {{ after }}.</span></li>{% endif %}
-    </ol>
+    {{ story(p, stuck, after) }}
   </details>
-  {% endif %}
 </div>
+{% elif p.story %}
+<details class="person" data-spot="{{ p.id }}" data-key="story-{{ p.id }}">
+  <summary><b>{{ p.name }}</b> <span class="{{ p.look }}">{{ words[p.look] }}</span></summary>
+  {{ story(p, stuck, after) }}
+</details>
+{% else %}
+<p class="person" data-spot="{{ p.id }}"><b>{{ p.name }}</b> <span class="aside">{{ words[p.look] }}</span></p>
+{% endif %}
+{% endmacro %}
+
+
+{% macro story(p, stuck, after) %}
+<ol class="story">
+  {% for when, what in p.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
+  {% if p.look == "sorted" %}<li><b>Now</b> <span>Sorted.</span></li>{% endif %}
+  {% if stuck and p.need %}<li><b>Now</b> <span>Needs {{ p.need }}.</span></li>{% endif %}
+  {% if stuck and after %}<li><b>Next</b> <span>This can hold up {{ after }}.</span></li>{% endif %}
+</ol>
 {% endmacro %}
 
 

@@ -7,7 +7,7 @@ CARDS = ("urgent", "stuck", "unclear")
 WORDS = {
     "urgent": "Call now", "stuck": "Stuck", "unclear": "Not clear",
     "processing": "Reading the answer", "calling": "Calling", "queued": "Next to call",
-    "no_answer": "Did not pick up", "failed": "Call did not go through",
+    "no_answer": "No answer", "failed": "Call did not go through",
     "waiting": "Waiting for a yes", "none": "Not called yet",
     "sorted": "Sorted", "fine": "Fine",
 }
@@ -83,7 +83,7 @@ def headline(people, count):
     if count["unclear"]:
         out.append(f"{say(count['unclear'], 'is', 'are') if out else say(count['unclear'], 'person is', 'people are')} not clear.")
     if out:
-        return [*out, f"{say(count['fine'], 'is', 'are')} fine."] if count["fine"] else out
+        return out
 
     # Nobody is stuck, but "everyone is fine" is only true if everyone was reached.
     missed = count["no_answer"] + count["failed"]

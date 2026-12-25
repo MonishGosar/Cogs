@@ -1,16 +1,14 @@
 :root {
-  --ink: #1F1F1F;
-  --muted: #666666;
-  --indigo: #212191;
-  --night-top: #3A3F5C;
-  --night-bottom: #1E2033;
-  --saffron: #F97B1C;
-  --peach: #FDE0C8;
-  --peri: #C5D0FF;
-  --leaf: #385418;
-  --leaf-soft: #E3F1D8;
-  --line: #E6E6E6;
-  --paper: #FCFCFC;
+  --ink: #1D2125;
+  --muted: #5B626A;
+  --link: #2C3E63;
+  --ember: #D8591C;
+  --warm: #FBE6D8;
+  --steel: #E6ECF4;
+  --thread: #AEB9C6;
+  --leaf: #3F5B33;
+  --line: #E3E6EA;
+  --paper: #FBFCFD;
   --words: "Figtree", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
   --display: "Marcellus", "Tiro Devanagari Hindi", "Noto Sans Gujarati", serif;
   --settle: 400ms cubic-bezier(.2, .8, .2, 1);
@@ -20,28 +18,18 @@
 [hidden] { display: none !important; }
 body { background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--words); }
 .wide, .foot { width: 100%; max-width: 70rem; margin-inline: auto; padding-inline: 1.25rem; }
-a { color: var(--indigo); }
+a { color: var(--link); }
 ol, ul { padding: 0; list-style: none; }
 b, dt { font-weight: 600; }
 .aside { color: var(--muted); font-weight: 400; }
-:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 
-/* The sky is the status: calm periwinkle, with saffron rising as people get stuck. */
-.sky {
-  position: relative;
-  overflow: hidden;
-  padding-block: .5rem 1.25rem;
-  background: linear-gradient(var(--peri), var(--paper));
-}
+/* The top of the page is the status: cool like steel, and warm like hot metal when someone is stuck. */
+.sky { position: relative; overflow: hidden; padding-block: .5rem 1.25rem; background: linear-gradient(var(--steel), var(--paper)); }
 .sky::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--saffron), #FFB27A 38%, #F6D0C0 66%, transparent);
-  opacity: min(1, var(--heat) * 2);
-  transform: scaleY(calc(.3 + var(--heat) * .7));
-  transform-origin: top;
-  transition: transform var(--settle), opacity var(--settle);
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(#F6C4A2, #FBE6D8 55%, var(--paper));
+  opacity: var(--heat); transition: opacity var(--settle);
 }
 .sky > * { position: relative; }
 
@@ -50,11 +38,10 @@ b, dt { font-weight: 600; }
 .topline a:not(.button):hover, .topline [aria-current] { text-decoration: underline !important; text-underline-offset: .375rem; text-decoration-thickness: 2px; }
 .topline span:not(.time) { margin-left: auto; white-space: nowrap; }
 .tag { padding: .125rem .625rem; border-radius: 99px; background: rgb(255 255 255 / .7); font-size: .875rem; }
-.plain .tag { background: var(--peri); }
+.plain .tag { background: var(--steel); }
 
-h1, .h1 { font: 400 clamp(2.25rem, 10vw, 3.25rem)/1.1 var(--display); letter-spacing: -.02em; text-wrap: balance; }
-.sky h1 { min-height: 3.3em; padding-top: .5rem; }
-.process .sky h1 { min-height: 2.2em; }
+h1, .h1 { font: 400 clamp(2rem, 8vw, 2.625rem)/1.15 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.sky h1 { min-height: 2.3em; padding-top: .5rem; }
 .plain h1 { padding-block: 1rem 1.5rem; }
 h1 span, .h1 span { display: block; }
 .note { margin-top: 1rem; }
@@ -62,15 +49,15 @@ h2 { font: 600 1rem/1.5 var(--words); }
 
 .group { margin-bottom: 1.5rem; }
 .group > h2 { display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
-.sun::before { content: ""; width: .75rem; height: .75rem; border-radius: 50%; background: var(--saffron); }
+.sun::before { content: ""; width: .625rem; height: .625rem; border-radius: 50%; background: var(--ember); }
 
 /* One card per person who needs the owner. */
-.card { padding: 1rem 1.25rem .5rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.card { padding: 1rem 1.25rem .5rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card + .card { margin-top: .75rem; }
 .card header { display: flex; justify-content: space-between; gap: 1rem; }
-.what { margin-top: .25rem; font-size: 1.25rem; line-height: 1.35; }
+.what { margin-top: .25rem; font-size: 1.125rem; line-height: 1.4; }
 .need { margin-top: .25rem; }
-blockquote { margin-top: .625rem; font: 400 1.25rem/1.4 "Tiro Devanagari Hindi", "Noto Sans Gujarati", var(--words); }
+blockquote { margin-top: .5rem; font: 400 1.125rem/1.5 "Tiro Devanagari Hindi", "Noto Sans Gujarati", var(--words); }
 blockquote small { display: block; color: var(--muted); font: 400 1rem/1.5 var(--words); }
 
 .do { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; margin-top: .875rem; }
@@ -78,16 +65,16 @@ blockquote small { display: block; color: var(--muted); font: 400 1rem/1.5 var(-
 .do .quiet { flex: none; }
 .button {
   display: flex; align-items: center; justify-content: center;
-  width: 100%; min-height: 3.25rem; padding: .5rem 1.25rem;
+  width: 100%; min-height: 3rem; padding: .5rem 1.25rem;
   border: 1px solid transparent; border-radius: 99px;
-  background: linear-gradient(var(--night-top), var(--night-bottom)) border-box; color: #fff;
-  font: 600 1.0625rem/1.2 var(--words); text-decoration: none; cursor: pointer;
+  background: var(--ink); color: #fff;
+  font: 500 1rem/1.2 var(--words); text-decoration: none; cursor: pointer;
 }
 .button.line { border-color: #BDBDBD; background: #fff; color: var(--ink); }
 .button:disabled { border-color: var(--line); background: #F1F1F1; color: var(--muted); cursor: default; }
 .quiet {
   display: inline-flex; align-items: center; min-height: 3rem; padding: 0; border: 0; background: none;
-  color: var(--indigo); font: 500 1rem var(--words); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  color: var(--link); font: 500 1rem var(--words); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 
 /* Everyone else: one quiet line each. */
@@ -105,11 +92,10 @@ summary::after {
 }
 details[open] > summary::after { transform: rotate(-135deg); }
 summary .who { margin-right: auto; }
-.fold { border-top: 1px solid var(--line); font-weight: 600; }
+.fold { border-top: 1px solid var(--line); font-weight: 500; }
 .fold .rows { border-block: 0; font-weight: 400; }
-.badge { padding: .125rem .75rem; border-radius: 1rem; background: #EFEFEF; font-weight: 500; }
-.badge.fine, .badge.sorted { background: var(--leaf-soft); color: var(--leaf); }
-.badge.stuck, .badge.urgent { background: var(--peach); }
+.badge { padding: .0625rem .625rem; border-radius: 1rem; background: #EDF0F3; }
+.badge.stuck, .badge.urgent { background: var(--warm); }
 
 .dock { position: sticky; bottom: 0; display: grid; justify-items: center; padding: 1.5rem 1.25rem 1rem; background: linear-gradient(transparent, var(--paper) 1.5rem); }
 .dock .button { max-width: 32rem; }
@@ -119,7 +105,7 @@ summary .who { margin-right: auto; }
 .toast {
   position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%);
   display: flex; align-items: center; gap: 1rem; width: max-content; max-width: calc(100vw - 2rem);
-  padding: .5rem 1.25rem; min-height: 3rem; border-radius: 16px; background: var(--night-bottom); color: #fff;
+  padding: .5rem 1.25rem; min-height: 3rem; border-radius: 16px; background: var(--ink); color: #fff;
 }
 .toast .quiet { color: #fff; }
 
@@ -127,8 +113,8 @@ summary .who { margin-right: auto; }
 @media (min-width: 56rem) {
   .wide, .foot { padding-inline: 2.5rem; }
   .topline { gap: 1.5rem; }
-  .today .sky h1 { min-height: 2.2em; }
-  .today h1 span { display: inline-block; }
+  .sky h1 { min-height: 1.15em; }
+  h1 span { display: inline-block; }
   .today main { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; gap: 1rem 2rem; padding-top: .5rem; }
 }
 

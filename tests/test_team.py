@@ -143,7 +143,7 @@ def test_strangers_cannot_find_out_whose_number_is_on_the_team(owner, visitor):
 
 def test_the_owner_can_open_a_sample_and_come_back(owner):
     add(owner)
-    owner.get("/sample/construction")
+    owner.get("/sample/machine")
     assert "Asha" not in owner.get("/today").text and add(owner).status_code == 403
     owner.get("/owner/test-owner-key")
     assert "Asha" in owner.get("/today").text

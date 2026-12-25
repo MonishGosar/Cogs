@@ -1,180 +1,95 @@
 {% extends "base.html" %}
 {% import "_parts.html" as parts %}
-{% block title %}{{ brand }}: AI calls that find out who on your team is stuck{% endblock %}
+{% set about = "Atka phones each worker in their own language. You see what stopped, what it needs, and who to call." | replace("Atka", brand) %}
+{% block title %}{{ brand }}: find out where factory work is stuck{% endblock %}
 {% block head %}
-<meta name="description" content="{{ brand }} phones everyone on your team in their own language and shows you who is stuck, why, and what they need.">
-<meta property="og:title" content="{{ brand }} calls your workers and tells you who needs help">
-<meta property="og:description" content="It phones everyone on your team in their own language and shows you who is stuck, why, and what they need.">
+<meta name="description" content="{{ about }}">
+<meta property="og:title" content="{{ brand }} calls your factory team and tells you where work is stuck">
+<meta property="og:description" content="{{ about }}">
 <link rel="stylesheet" href="/static/landing.css">
 {% endblock %}
 
-{# A picture of a real screen. inert keeps it from being clicked or read twice. #}
-{% macro phone(view) %}
-<div class="phone" inert>
-  <div class="sky" style="--heat: {{ view.heat }}"><div class="pad">
-    {{ parts.nav("today", true) }}
-    <p class="h1">{{ parts.lines(view.headline) }}</p>
-  </div></div>
-  <div class="pad">{{ parts.today_list(view) }}</div>
-</div>
-{% endmacro %}
-
 {% block body %}
-<header class="sky hero" style="--heat: .9">
+<header class="sky" style="--heat: 0">
   <div class="wide">
     <nav class="topline">
       <a class="name" href="/">{{ brand }}</a>
-      <a class="far" href="#how">How it works</a>
-      <a class="far" href="#businesses">Businesses</a>
-      <a class="far" href="#questions">Questions</a>
-      <a class="small button" href="/sample/workshop">Try the demo</a>
+      <a href="#how">How it works</a>
+      <a href="#questions">Questions</a>
     </nav>
-    <div class="split">
-      <div>
-        <h1>{{ brand }} calls your workers and tells you who needs help.</h1>
-        <p class="lead">It phones everyone on your team in their own language and asks how the work is going. Then it shows you who is stuck, why, and what they need to start again.</p>
-        <div class="do">
-          <a class="button" href="/sample/workshop">Try the demo</a>
-          <a class="quiet" href="#how">See how it works</a>
-        </div>
-      </div>
-      <figure>
-        {{ phone(samples.workshop) }}
-        <figcaption>The list you see after the calls.</figcaption>
-      </figure>
-      <ul class="facts">
-        <li>Workers get a normal phone call, so any phone works.</li>
-        <li>It speaks Hindi, Marathi, Gujarati and English.</li>
-        <li>The demo uses a made-up team, so no one gets a real call.</li>
-      </ul>
+    <div class="intro">
+      <h1>{{ brand }} calls your factory team and tells you where work is stuck.</h1>
+      <p class="lead">Each worker gets a short phone call in their own language. You see what stopped, what it needs, and who to call.</p>
+      <a class="button" href="/sample/steel?view=process">Try the demo</a>
+      <p class="aside">The demo factory is made up. Real phone calls aren't live yet.</p>
     </div>
   </div>
 </header>
 
 <main>
+  {# The real Process screen, drawn from the same parts as the app. inert keeps it from being clicked or read twice. #}
+  <section class="wide tabs" aria-label="The Process screen in three factories">
+    {% for key, shop in businesses.items() %}
+    <input type="radio" name="factory" id="pick-{{ key }}"{% if loop.first %} checked{% endif %}><label for="pick-{{ key }}">{{ shop.name }}</label>
+    <div class="screen" inert>
+      <p class="h1">{{ parts.lines(samples[key].where) }}</p>
+      {{ parts.process_line(samples[key]) }}
+    </div>
+    {% endfor %}
+  </section>
+
   <section class="wide" id="how">
     <h2>How it works</h2>
     <ol class="how">
       <li>
-        <div>
-          <h3>Tell it how your work runs</h3>
-          <p>List the steps your work goes through, like cutting, stitching and packing. If you run separate sites or teams, list those instead. You can start from a ready-made list and change it.</p>
-        </div>
         <div class="shot" inert>
-          <div class="chips"><span class="chip">Factory or workshop</span><span class="chip">Construction sites</span><span class="chip">Repair or field team</span></div>
-          <ol class="work down">
-            {% for name in samples.workshop.steps | map(attribute="name") %}{% if loop.index <= 4 %}<li class="step none"><span class="box">{{ name }}</span></li>{% endif %}{% endfor %}
-          </ol>
+          <ol class="work down">{% for name in ("Furnace", "Rolling", "Cutting") %}<li class="step none"><span class="box">{{ name }}</span></li>{% endfor %}</ol>
         </div>
+        <h3>1. Set up your factory</h3>
+        <p>List your steps, from raw material to dispatch. Then paste your worker list from Excel or WhatsApp.</p>
       </li>
       <li>
-        <div>
-          <h3>Add your people</h3>
-          <p>Paste your list from Excel or WhatsApp. {{ brand }} picks out the names, numbers and languages. You fix anything that looks wrong, then save everyone at once.</p>
-        </div>
-        <div class="shot" inert>
-          <p class="pasted">1. Asha 00000 00011 Stitching Marathi<br>2. Bharat 00000 00012 Packing Gujarati<br>3. Dinesh 0000 14 Weaving Hindi</p>
-          <p><b>3 people found. 1 to fix.</b></p>
-          <ul class="rows">
-            <li class="row"><span class="who"><b>Asha</b> <span>Stitching</span></span><span class="aside">Marathi</span></li>
-            <li class="row"><span class="who"><b>Bharat</b> <span>Packing</span></span><span class="aside">Gujarati</span></li>
-            <li class="row"><span class="who"><b>Dinesh</b> <span>Weaving</span></span><span class="badge stuck">Number needs 10 digits</span></li>
-          </ul>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>It calls and asks</h3>
-          <p>Press “Call everyone” and it phones four people at a time. Many people say “everything is fine” out of habit. So when an answer has no details, the AI asks one more question.</p>
-        </div>
         <div class="shot" inert>
           <dl class="call">
-            <div><dt>AI</dt><dd><span lang="hi">सुरेश जी, कोई काम अटका है क्या?</span> Is any work stuck?</dd></div>
             <div><dt>Suresh</dt><dd><span lang="hi">सब ठीक है।</span> Everything is fine.</dd></div>
-            <div class="extra"><dt>AI, second question</dt><dd><span lang="hi">आज का कितना काम बाकी है?</span> How much of today's work is left?</dd></div>
-            <div><dt>Suresh</dt><dd><span lang="hi">बेल्ट टूट गया है साहब, मशीन बंद है।</span> The belt has broken, sir. The machine is off.</dd></div>
+            <div><dt>{{ brand }}</dt><dd><span lang="hi">आज कितना काम बाकी है?</span> How much work is left today?</dd></div>
+            <div><dt>Suresh</dt><dd><span lang="hi">बेयरिंग जाम हो गया है।</span> The bearing has jammed.</dd></div>
           </dl>
         </div>
+        <h3>2. {{ brand }} calls each worker</h3>
+        <p>It asks what got done and what is stuck. If the answer has no details, it asks one more question.</p>
       </li>
       <li>
-        <div>
-          <h3>You call the people who need you</h3>
-          <p>People who are stuck come first, with the reason and what they need. One tap calls them. Everyone who is fine stays folded away, so a long list stays short.</p>
-        </div>
+        {% set suresh = samples.steel.people | first %}
         <div class="shot" inert>
-          {% set suresh = samples.workshop.people | first %}
           <article class="card">
             <header><b>{{ suresh.name }}</b><span class="aside">{{ suresh.step }}</span></header>
-            <p class="what">{{ suresh.text }}</p>
+            <p>{{ suresh.text }}</p>
             <p class="need">Needs <b>{{ suresh.need }}</b></p>
-            <div class="do"><span class="button">Call {{ suresh.name }}</span> <span class="quiet">Mark as sorted</span></div>
+            <span class="button">Call {{ suresh.name }}</span>
           </article>
-          <ul class="rows"><li class="row"><span class="badge fine">Fine (4)</span></li><li class="row"><span class="badge">Did not pick up (1)</span></li></ul>
         </div>
+        <h3>3. You call the one who needs you</h3>
+        <p>Workers who are stuck come first. Everyone who is fine stays folded away.</p>
       </li>
     </ol>
   </section>
 
-  <section class="wide" id="businesses">
-    <h2>It fits the way your business works</h2>
-    <p>The Process screen shows every step and who is working on it. Pick a business to see how it changes.</p>
-    <div class="tabs">
-      {% for key, about in (
-        ("workshop", "Work passes from one step to the next here. Suresh's loom is off, so the line breaks at Weaving and warns you that Dyeing may have to wait."),
-        ("construction", "Each site runs on its own, so the sites sit side by side. Two people have stopped work, and both are waiting for something to be delivered."),
-        ("repair", "The team is split by area. Nitin found a dangerous wire, so that call comes before everything else."),
-      ) %}
-      <input type="radio" name="business" id="pick-{{ key }}"{% if loop.first %} checked{% endif %}><label class="chip" for="pick-{{ key }}">{{ businesses[key].name }}</label>
-      <figure class="tab">
-        <figcaption>{{ about }} <a href="/sample/{{ key }}?view=process">Open this demo</a></figcaption>
-        <div class="shot wide-shot" inert>
-          <p class="h1">{{ parts.lines(samples[key].where) }}</p>
-          {{ parts.process_line(samples[key]) }}
-        </div>
-      </figure>
-      {% endfor %}
-    </div>
-  </section>
-
-  <section class="wide split">
-    <div>
-      <h2>What your workers can count on</h2>
-      <p>People only tell the truth on a call if the call is there to help them. These rules are fixed for every business.</p>
-    </div>
-    <ul class="promises">
-      <li>Only people who have agreed get a call.</li>
-      <li>Calls go out between 9 am and 8 pm.</li>
-      <li>The AI says that it's an AI when the call starts.</li>
-      <li>Anyone can ask it to stop calling, and it stops.</li>
-      <li>There are no scores, rankings, attendance or location tracking.</li>
-      <li>Missing a call is never held against anyone.</li>
-    </ul>
-  </section>
-
-  <section class="wide split" id="questions">
-    <h2>Common questions</h2>
+  <section class="wide" id="questions">
+    <h2>Questions</h2>
     <div class="questions">
+      {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
-        ("Can I use it with real phone calls today?", "Not yet. You can try the demo, set up steps and check a list of people. Real phone calls are the next part being built, and this answer will change when they work."),
-        ("How long does a big team take?", "It calls four people at once. If each call takes 90 seconds, 40 people take about 15 minutes."),
-        ("What does a call cost?", "About ₹8 for a 90-second call, at the rates Sarvam listed in December 2026. Renting a phone number is ₹59 a month."),
-        ("What if someone doesn't pick up?", "They show up under “Did not pick up”, and you can call them once more in the same round."),
-        ("What if the answer isn't clear?", "They're marked “Not clear” and you get a button to call them yourself. Someone is marked “Fine” only when they've said what got done."),
-        ("My list has people who haven't agreed yet. Can I still add them?", "Yes. They're saved as “Waiting for a yes”, and no one calls them until you mark that they've agreed."),
-        ("What happens when a person moves to another step?", "Open their name on the Team screen and change the step. If you rename a step, everyone in it moves along with the new name."),
+        ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. Real phone calls are being built next."),
+        ("Do workers need an app?", "No. They answer a normal phone call in Hindi, Marathi, Gujarati or English."),
+        ("Who gets a call?", "Only workers who have agreed, between 9 am and 8 pm. Anyone can ask it to stop. Night shifts aren't covered yet."),
+        ("Does it track my workers?", "No. It keeps no attendance, location or scores. A missed call isn't held against anyone."),
+        ("What if the answer isn't clear?", "The worker is marked “Not clear”, and you get a button to call them yourself."),
+        ("What does it cost?", "About ₹8 for a 90-second call at Sarvam's December 2026 rates, plus ₹59 a month for a phone number."),
       ) %}
       <details><summary>{{ question }}</summary><p>{{ answer }}</p></details>
       {% endfor %}
     </div>
-  </section>
-
-  <section class="wide split">
-    <h2>Built on Sarvam</h2>
-    <dl class="parts">
-      <div><dt>Voice Agents</dt><dd>will hold the phone conversation.</dd></div>
-      <div><dt>Prism</dt><dd>will read the conversation and decide if the person is stuck, fine or not clear.</dd></div>
-      <div><dt>Bulbul</dt><dd>will read the day's summary aloud to you.</dd></div>
-    </dl>
   </section>
 </main>
 {% endblock %}

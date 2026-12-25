@@ -21,7 +21,7 @@ def where(*people):
 
 
 def test_stuck_people_lead_the_headline():
-    assert headline(person("fine"), person("fine"), person("stuck")) == ["One person is stuck.", "Two are fine."]
+    assert headline(person("fine"), person("fine"), person("stuck")) == ["One person is stuck."]
     assert headline(person("urgent"), person("stuck"))[0] == "One person needs a call now."
 
 
@@ -29,7 +29,7 @@ def test_everyone_is_fine_only_when_everyone_was_reached():
     assert headline(person("fine"), person("fine"))[0] == "Everyone is fine."
     assert headline(person("fine"), person("no_answer")) == ["Nobody is stuck so far.", "One person was not reached."]
     assert headline(person("fine"), person("failed"))[0] != "Everyone is fine."
-    assert headline(person("fine"), person("unclear")) == ["One person is not clear.", "One is fine."]
+    assert headline(person("fine"), person("unclear")) == ["One person is not clear."]
 
 
 def test_never_says_fine_while_calls_are_running():

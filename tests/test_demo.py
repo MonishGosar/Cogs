@@ -1,4 +1,4 @@
-"""The made-up businesses that strangers see."""
+"""The made-up factories that strangers see."""
 import re
 
 import pytest
@@ -57,17 +57,17 @@ def test_the_story_does_not_tell_today_before_the_call_ends():
 
 def test_the_line_breaks_where_someone_is_stuck_and_joins_again(visitor):
     page = visitor.get("/process").text
-    places = [page.index(f"<h2>{step}</h2>") for step in demo.BUSINESSES["workshop"]["steps"]]
+    places = [page.index(f"<h2>{step}</h2>") for step in demo.BUSINESSES["steel"]["steps"]]
     assert places == sorted(places)
-    assert "Suresh is stuck at Weaving." in page and page.count('class="snap"') == 1
-    assert "This can hold up Dyeing." in page
+    assert "Suresh is stuck at Rolling." in page and page.count('class="snap"') == 1
+    assert "This can hold up Cooling bed." in page
     visitor.post("/api/calls/2/sorted", json={"value": True})
     assert 'class="snap"' not in visitor.get("/process").text
 
 
 def test_side_by_side_work_has_no_line_to_break(visitor):
-    page = visitor.get("/sample/construction?view=process").text
-    assert "Two people are stuck." in page
+    page = visitor.get("/sample/maintenance?view=process").text
+    assert "Nitin needs a call now." in page
     assert 'class="snap"' not in page and "hold up" not in page and 'class="work apart"' in page
 
 
@@ -82,16 +82,16 @@ def test_visitors_do_not_affect_each_other(visitor):
 
 def test_sorted_and_undo(visitor):
     visitor.post("/api/calls/2/sorted", json={"value": True})
-    assert "Sorted (1)" in visitor.get("/today").text
+    assert 'data-key="sorted"' in visitor.get("/today").text
     visitor.post("/api/calls/2/sorted", json={"value": False})
     assert "One person is stuck." in visitor.get("/today").text
 
 
 def test_another_business_starts_with_a_clean_round(visitor):
     visitor.post("/api/calls/2/sorted", json={"value": True})
-    assert "Sorted" not in visitor.get("/sample/construction").text
+    assert "Sorted" not in visitor.get("/sample/machine").text
     assert visitor.get("/sample/nothing").status_code == 404
-    assert visitor.get("/sample/repair?view=//evil.example").status_code == 404
+    assert visitor.get("/sample/steel?view=//evil.example").status_code == 404
 
 
 @pytest.mark.parametrize("value", ["abc", "nan", "inf", "-1e20", "9e99", "x.2.;", "9" * 3000])

@@ -1,4 +1,4 @@
-"""The made-up businesses that strangers see. It never reads the database or places a call.
+"""The made-up factories that strangers see. It never reads the database or places a call.
 
 A visitor's round is worked out from the moment they pressed the button, which is kept
 in their own cookie. So nothing is stored here, and visitors cannot affect each other.
@@ -14,80 +14,80 @@ THINKING = 3    # seconds between the call ending and the answer appearing
 # Everyone here is made up. "seconds" is how long the pretend call lasts.
 # "before" is yesterday, "since" is what they told us happened today, "told" is how the call went.
 BUSINESSES = {
-    "workshop": {
-        "name": "Garment workshop",
-        "steps": ["Stock", "Weaving", "Dyeing", "Stitching", "Packing", "Delivery"],
+    "steel": {
+        "name": "Steel rolling mill",
+        "steps": ["Billet yard", "Furnace", "Rolling", "Cooling bed", "Cutting", "Dispatch"],
         "flow": True,
         "team": [
-            {"id": 1, "name": "Meena", "step": "Packing", "task": "Boxes", "language": "Marathi", "seconds": 5,
-             "status": "fine", "text": "Packed 80 boxes. 20 are left.",
-             "before": "Boxes for the new order came in."},
-            {"id": 2, "name": "Suresh", "step": "Weaving", "task": "Loom 2", "language": "Hindi", "seconds": 9,
-             "status": "stuck", "text": "Loom 2 has been off since morning.", "need": "a mechanic",
-             "quote": "बेल्ट टूट गया है साहब", "quote_lang": "hi", "quote_en": "The belt has broken, sir.",
-             "before": "Loom 2 ran all day.", "since": [("Morning", "Loom 2 stopped.")],
-             "told": "Said everything was fine at first. After a second question, said the belt had broken."},
-            {"id": 3, "name": "Imran", "step": "Delivery", "task": "Van", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "Both deliveries are done.", "before": "The van left on time."},
-            {"id": 4, "name": "Farida", "step": "Stitching", "task": "Kurtas", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "Stitched 40 kurtas. 10 are left.", "before": "Started the new order."},
-            {"id": 5, "name": "Jignesh", "step": "Dyeing", "task": "Blue batch", "language": "Gujarati", "seconds": 8,
-             "status": "unclear", "text": "Didn't say when the batch will be ready.",
+            {"id": 1, "name": "Meena", "step": "Cutting", "task": "Shear 1", "language": "Marathi", "seconds": 5,
+             "status": "fine", "text": "Cut 12 tonnes. 3 are left.", "before": "Finished the 8 mm order."},
+            {"id": 2, "name": "Suresh", "step": "Rolling", "task": "Stand 3", "language": "Hindi", "seconds": 9,
+             "status": "stuck", "text": "Stand 3 has been stopped since morning.", "need": "a fitter and a new bearing",
+             "quote": "बेयरिंग जाम हो गया है साहब", "quote_lang": "hi", "quote_en": "The bearing has jammed, sir.",
+             "before": "Rolled the 8 mm order.", "since": [("Morning", "Stand 3 stopped.")],
+             "told": "Said everything was fine at first. After a second question, said the bearing had jammed."},
+            {"id": 3, "name": "Imran", "step": "Dispatch", "task": "Trucks", "language": "Hindi", "seconds": 6,
+             "status": "fine", "text": "Both trucks have left.", "before": "Loaded one truck."},
+            {"id": 4, "name": "Farida", "step": "Cooling bed", "task": "Bundling", "language": "Hindi", "seconds": 7,
+             "status": "fine", "text": "The bed is clear for the next batch.", "before": "Bundled the 8 mm order."},
+            {"id": 5, "name": "Jignesh", "step": "Furnace", "task": "Reheating", "language": "Gujarati", "seconds": 8,
+             "status": "unclear", "text": "Didn't say when the next batch will be ready.",
              "quote": "થઈ જશે, ચિંતા ના કરો", "quote_lang": "gu", "quote_en": "It will get done, don't worry.",
-             "before": "Mixed the blue dye.",
+             "before": "Heated two batches.",
              "told": "Asked twice when it will be ready. Both answers were “it will get done”."},
-            {"id": 6, "name": "Kavita", "step": "Stock", "task": "Thread count", "language": "Hindi", "seconds": 8,
-             "status": "no_answer", "text": "", "before": "New thread came in.",
+            {"id": 6, "name": "Kavita", "step": "Billet yard", "task": "Stock count", "language": "Hindi", "seconds": 8,
+             "status": "no_answer", "text": "", "before": "New billets came in.",
              "retry": {"status": "fine", "text": "The count is finished."}},
-            {"id": 7, "name": "Ramesh", "step": "Weaving", "task": "Loom 1", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "Loom 1 is running.", "before": "Loom 1 ran all day."},
+            {"id": 7, "name": "Ramesh", "step": "Rolling", "task": "Stand 1", "language": "Hindi", "seconds": 6,
+             "status": "fine", "text": "The rolls on Stand 1 are changed.", "before": "Rolled the 8 mm order."},
         ],
     },
-    "construction": {
-        "name": "Construction sites",
-        "steps": ["Hill Road flats", "School repair", "Clinic interior"],
-        "flow": False,
+    "machine": {
+        "name": "Machine shop",
+        "steps": ["Raw material", "Turning", "Milling", "Grinding", "Inspection", "Dispatch"],
+        "flow": True,
         "team": [
-            {"id": 1, "name": "Vikram", "step": "Hill Road flats", "task": "Brickwork", "language": "Hindi", "seconds": 5,
-             "status": "fine", "text": "The second floor walls are done.", "before": "Finished the first floor."},
-            {"id": 2, "name": "Santosh", "step": "Hill Road flats", "task": "Plumbing", "language": "Marathi", "seconds": 9,
-             "status": "stuck", "text": "Pipe testing has stopped. There is no water on site.", "need": "a water tanker",
-             "quote": "पाणी आलं नाही, काम थांबलंय", "quote_lang": "mr", "quote_en": "The water hasn't come. Work has stopped.",
-             "before": "Fitted the pipes."},
-            {"id": 3, "name": "Anita", "step": "School repair", "task": "Painting", "language": "Hindi", "seconds": 6,
-             "status": "fine", "text": "Four classrooms are painted. Two are left.", "before": "Primed the walls."},
-            {"id": 4, "name": "Harish", "step": "School repair", "task": "Wiring", "language": "Gujarati", "seconds": 7,
-             "status": "no_answer", "text": "", "before": "Wired the ground floor.",
-             "retry": {"status": "fine", "text": "The wiring is finished in every room."}},
-            {"id": 5, "name": "Deepak", "step": "Clinic interior", "task": "Carpentry", "language": "Hindi", "seconds": 10,
-             "status": "stuck", "text": "The plywood hasn't arrived.", "need": "12 sheets of plywood",
-             "quote": "प्लाईवुड अभी तक नहीं आया", "quote_lang": "hi", "quote_en": "The plywood hasn't come yet.",
-             "before": "Built the reception desk."},
-            {"id": 6, "name": "Salma", "step": "Clinic interior", "task": "Tiling", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "The waiting room floor is done.", "before": "Laid half the floor."},
+            {"id": 1, "name": "Vikram", "step": "Turning", "task": "Lathe 2", "language": "Hindi", "seconds": 5,
+             "status": "fine", "text": "Turned 60 shafts. 15 are left.", "before": "Set up the lathe for the shaft order."},
+            {"id": 2, "name": "Santosh", "step": "Milling", "task": "Milling machine 1", "language": "Marathi", "seconds": 9,
+             "status": "stuck", "text": "The cutting tool broke and there is no spare.", "need": "a 12 mm end mill",
+             "quote": "टूल तुटलंय, स्पेअर नाही", "quote_lang": "mr", "quote_en": "The tool has broken. There is no spare.",
+             "before": "Started the shaft order."},
+            {"id": 3, "name": "Anita", "step": "Inspection", "task": "Final check", "language": "Hindi", "seconds": 6,
+             "status": "fine", "text": "The first lot has passed.", "before": "Checked the gauges."},
+            {"id": 4, "name": "Harish", "step": "Grinding", "task": "Grinder", "language": "Gujarati", "seconds": 7,
+             "status": "no_answer", "text": "", "before": "Dressed the grinding wheel.",
+             "retry": {"status": "fine", "text": "The first lot is ground."}},
+            {"id": 5, "name": "Deepak", "step": "Raw material", "task": "Steel bars", "language": "Hindi", "seconds": 10,
+             "status": "stuck", "text": "The steel bars haven't arrived.", "need": "someone to call the supplier",
+             "quote": "माल अभी तक नहीं आया", "quote_lang": "hi", "quote_en": "The material hasn't come yet.",
+             "before": "Ordered steel bars."},
+            {"id": 6, "name": "Salma", "step": "Dispatch", "task": "Packing", "language": "Hindi", "seconds": 7,
+             "status": "fine", "text": "The first lot is packed.", "before": "Made the crates."},
         ],
     },
-    "repair": {
-        "name": "Repair team",
-        "steps": ["North area", "South area", "Spare parts"],
+    "maintenance": {
+        "name": "Plant maintenance",
+        "steps": ["Electrical", "Cranes", "Mechanical"],
         "flow": False,
         "team": [
-            {"id": 1, "name": "Rafiq", "step": "North area", "task": "AC repair", "language": "Hindi", "seconds": 5,
-             "status": "fine", "text": "Three visits are done. One is left.", "before": "Finished every visit."},
-            {"id": 2, "name": "Pooja", "step": "North area", "task": "Fridge repair", "language": "Hindi", "seconds": 7,
-             "status": "fine", "text": "Both visits are done.", "before": "Finished every visit."},
-            {"id": 3, "name": "Nitin", "step": "South area", "task": "AC repair", "language": "Gujarati", "seconds": 9,
-             "status": "urgent", "text": "A customer's wiring is giving off sparks.", "need": "an electrician, before anyone goes back",
-             "quote": "વાયરમાંથી તણખા નીકળે છે", "quote_lang": "gu", "quote_en": "Sparks are coming out of the wire.",
-             "before": "Finished every visit."},
-            {"id": 4, "name": "Lata", "step": "South area", "task": "Washing machines", "language": "Marathi", "seconds": 6,
-             "status": "fine", "text": "One visit is done. Two are left.", "before": "Finished every visit."},
-            {"id": 5, "name": "George", "step": "Spare parts", "task": "Stock room", "language": "English", "seconds": 8,
-             "status": "fine", "text": "The compressor parts came in.", "before": "Ordered compressor parts."},
+            {"id": 1, "name": "Rafiq", "step": "Electrical", "task": "Panels", "language": "Hindi", "seconds": 5,
+             "status": "fine", "text": "Three panels are checked. One is left.", "before": "Planned the panel checks."},
+            {"id": 2, "name": "Pooja", "step": "Electrical", "task": "Motors", "language": "Hindi", "seconds": 7,
+             "status": "fine", "text": "The pump motor is running again.", "before": "Took out the pump motor."},
+            {"id": 3, "name": "Nitin", "step": "Cranes", "task": "Bay 2 crane", "language": "Gujarati", "seconds": 9,
+             "status": "urgent", "text": "The wire rope on the Bay 2 crane is worn out.",
+             "need": "the crane contractor, before anyone lifts a load",
+             "quote": "ક્રેનનો વાયર ઘસાઈ ગયો છે", "quote_lang": "gu", "quote_en": "The crane's wire rope has worn out.",
+             "before": "Checked the Bay 1 crane."},
+            {"id": 4, "name": "Lata", "step": "Mechanical", "task": "Pumps", "language": "Marathi", "seconds": 6,
+             "status": "fine", "text": "One pump is greased. Two are left.", "before": "Collected the grease and seals."},
+            {"id": 5, "name": "George", "step": "Mechanical", "task": "Compressor", "language": "English", "seconds": 8,
+             "status": "fine", "text": "The new filter is in.", "before": "Ordered a filter."},
         ],
     },
 }
-FIRST = "workshop"
+FIRST = "steel"
 
 
 def people(business=FIRST):
@@ -120,7 +120,7 @@ def story(person, state, clock):
     before = [("Yesterday", person["before"])]
     if state != "done":
         return before
-    return [*before, *person.get("since", []), (clock, person.get("told") or person["text"] or "Did not pick up.")]
+    return [*before, *person.get("since", []), (clock, person.get("told") or person["text"] or "No answer.")]
 
 
 def build(now, business=FIRST, started=None, sorted_ids=(), retried=None):
