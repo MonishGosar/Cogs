@@ -1,10 +1,10 @@
 # Atka?
 
-A follow-up assistant for small factories. It phones the person who answers for each step of an order, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
+A follow-up assistant for small factories. It asks the person who answers for each step of an order, by WhatsApp or phone, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
 
 Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on 30 Dec 2026, so 29 Dec is the last full day.
 
-**Next, before any new screen: one real call, end to end.** Browser call, transcript, Prism, card. Then the voice-note test with real people.
+**Next, before any new screen: one real voice note on WhatsApp, end to end,** then a real call in the browser. WhatsApp is built but has only met stand-ins so far.
 
 `ATKA_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
 
@@ -31,12 +31,22 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **Late** is plain arithmetic: the pace so far against the due date. Name the first late step, because the ones after it only wait.
 - **Two counts clash** only if both are equally fresh. An older count is out of date, not wrong.
 - `judge.py` turns a finished call into a status. "Fine" has to be earned, and a hint of danger or a temporary fix is never fine.
+- `intake.py` turns what someone said into a saved answer, a new count and a reply. WhatsApp and `listen.py` use it, and calls must too. Replies are built from what was saved, then translated.
 - `sarvam.py` is the only file that talks to Sarvam. It drops any number, name or time the words do not support.
 - Headlines say what people reported, never that all is well. People who were not called are counted out loud.
 - The owner's screen states facts. It never says that a worker first said something else.
 - `templates/_parts.html` draws the screens for the app and the landing page, so the landing page always shows the real ones.
 - `demo.py` plays the sample from the visitor's cookie. It stores nothing. Never present it as a test result.
 - **One dark button per screen**, on the first thing that needs the owner. **Numbers in headlines are words**, because the headline font's "1" reads as an "l".
+
+## WhatsApp
+
+- `whatsapp.py` asks Twilio for new messages every five seconds. There is no webhook, so it needs no public address and nobody can send it a fake message.
+- The Twilio sandbox needs no approval. Each person sends "join <two words>" to its shared number, and again after three days. Clear "When a message comes in" in its settings, or Twilio answers too.
+- WhatsApp allows free messages only for 24 hours after someone's last one. We never write first, and the owner sees who has to.
+- Messages from strangers, from people who have not agreed, and from people who stopped are not read. Voice notes are deleted from Twilio once their words are saved.
+- All messages belong to one factory: the account in `WHATSAPP_ACCOUNT`, or the `OWNER_KEY` one.
+- Not confirmed until the first real message: that Twilio lists sandbox messages when asked. If it does not, add a webhook that checks `X-Twilio-Signature`.
 
 ## Accounts and connected apps
 

@@ -6,9 +6,10 @@ import hashlib
 import hmac
 import os
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -23,18 +24,25 @@ import people
 import sarvam
 import signin
 import today
+import whatsapp
 from settings import load_env
 
 load_env()
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def life(app):
+    whatsapp.start()
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, languages=db.LANGUAGES,
                              businesses=demo.BUSINESSES)
 
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
-CANNOT_CALL = "Real phone calls aren't connected yet."
+CANNOT_CALL = "Phone calls and WhatsApp aren't set up yet."
 LARGEST = 1_000_000  # bytes in one request
 
 
@@ -161,7 +169,16 @@ def sign_out(request: Request):
 
 @app.get("/apps")
 def apps_page(request: Request):
-    return page(request, "apps", apps=links(request))
+    return page(request, "apps", apps=links(request), chat=chat(request))
+
+
+def chat(request):
+    """How the team reaches us on WhatsApp, or None if this factory does not have it."""
+    if not is_owner(request) or not whatsapp.serves():
+        return None
+    code = os.environ.get("WHATSAPP_JOIN", "").strip()
+    hello = f"join {code.removeprefix('join ').strip()}" if code else "Hello"
+    return {"number": whatsapp.number(), "hello": hello, "link": f"https://wa.me/{whatsapp.number().lstrip('+')}?text={quote(hello)}"}
 
 
 def links(request):
@@ -235,7 +252,7 @@ def landing(request: Request):
 @app.get("/today")
 def today_page(request: Request):
     """What needs the owner, and what the AI is chasing."""
-    return page(request, "today", "screen", view=current(request))
+    return page(request, "today", "screen", view=current(request), chat=chat(request))
 
 
 @app.get("/orders")
@@ -248,7 +265,7 @@ def orders_page(request: Request):
 def team_page(request: Request):
     team, process = setup(request)
     return page(request, "team", sample=not is_owner(request), team=today.by_step(process["steps"], team),
-                size=len(team), steps=process["steps"], apps=links(request))
+                size=len(team), steps=process["steps"], apps=links(request), chat=chat(request))
 
 
 @app.get("/steps")
@@ -274,10 +291,9 @@ def current(request):
     """What the Today and Process screens show right now."""
     if not is_owner(request):
         return demo.build(time.time(), **visitor_round(request))
-    # Their answers and stories start with the first real call (M2).
-    team, process = setup(request)
-    team = [{**p, "state": p["look"]} for p in team if not p["stopped_at"]]
-    return today.build(db.list_orders(), team, datetime.now(db.IST), sample=False, **process)
+    now = datetime.now(db.IST)
+    items = [{**i, "story": [(today.when(at, now), text) for at, text in i.get("story", [])]} for i in db.items(now)]
+    return today.build(db.list_orders(), items, now, sample=False, **db.get_process())
 
 
 def visitor_round(request):
@@ -303,7 +319,11 @@ def visitor_round(request):
 @app.post("/api/rounds")
 def start_round(request: Request):
     if is_owner(request):
-        raise HTTPException(503, CANNOT_CALL)  # real calls arrive with M2
+        if not whatsapp.serves():
+            raise HTTPException(503, CANNOT_CALL)
+        done = whatsapp.ask_everyone(sarvam.connect(), datetime.now(db.IST))
+        away = f" {', '.join(done['away'])} must send us a message first." if done["away"] else ""
+        return {"message": f"{today.say(done['asked'], 'person was', 'people were')} asked on WhatsApp.{away}"}
     response = JSONResponse({"ok": True})
     forget_round(response)
     remember(response, request, "demo_started", str(time.time()))
@@ -313,7 +333,8 @@ def start_round(request: Request):
 @app.post("/api/calls/{call_id}/sorted")
 def mark_sorted(call_id: int, request: Request, value: bool = Body(embed=True)):
     if is_owner(request):
-        raise HTTPException(404)
+        db.sort_answer(call_id, value)
+        return {"ok": True}
     ids = visitor_round(request)["sorted_ids"]
     ids = ids | {call_id} if value else ids - {call_id}
     response = JSONResponse({"ok": True})
@@ -418,8 +439,9 @@ def show_refused(request: Request, error: signin.Refused):
     return response
 
 
+@app.exception_handler(whatsapp.Trouble)
 @app.exception_handler(sarvam.Trouble)
-def show_trouble(request: Request, error: sarvam.Trouble):
+def show_trouble(request: Request, error: Exception):
     return JSONResponse({"message": str(error)}, 503)
 
 

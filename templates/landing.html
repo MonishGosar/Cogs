@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_parts.html" as parts %}
-{% set about = brand ~ " calls your factory team, remembers what each person promised, and checks that it got done. You step in only when it can't settle something." %}
-{% block title %}{{ brand }}: follow up on factory orders by phone{% endblock %}
+{% set about = brand ~ " asks your factory team by phone or WhatsApp, remembers what each person promised, and checks that it got done. You step in only when it can't settle something." %}
+{% block title %}{{ brand }}: follow up on factory orders{% endblock %}
 {% block head %}
 <meta name="description" content="{{ about }}">
 <meta property="og:title" content="{{ brand }} follows up on your factory orders until the work is done">
@@ -22,9 +22,9 @@
     </nav>
     <div class="intro">
       <h1>{{ brand }} follows up on your factory orders until the work is done.</h1>
-      <p class="lead">It calls your supervisors and outside workshops in their own language. It remembers what each person promised and checks again on time. You step in only when it can't settle something.</p>
+      <p class="lead">It asks your supervisors and outside workshops by phone or WhatsApp, in their own language. It remembers what each person promised and checks again on time. You step in only when it can't settle something.</p>
       <a class="button" href="/sample/jewellery">Try the demo</a>
-      <p class="aside">The demo factory is made up. Real phone calls aren't live yet.</p>
+      <p class="aside">The demo factory is made up. Phone calls aren't live yet.</p>
     </div>
   </div>
 </header>
@@ -49,7 +49,7 @@
             <div><dt>{{ brand }}</dt><dd><span lang="hi">केमिकल कौन ला रहा है, और कब तक?</span> Who is bringing it, and by when?</dd></div>
           </dl>
         </div>
-        <h3>1. It calls each step</h3>
+        <h3>1. It asks each step</h3>
         <p>One person answers for each step. {{ brand }} asks how much is done, what is in the way, and who will fix it by when.</p>
       </li>
       <li>
@@ -78,12 +78,13 @@
     <div class="questions">
       {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
-        ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. Real phone calls are being built next."),
+        ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers are built and waiting for their first real test. Phone calls come next."),
         ("Do I have to add every worker?", "No. Add one person for each step, like the supervisor or the outside workshop. That also keeps calls few and cheap."),
         ("How does it know an order may be late?", "It uses the pace so far. If 3,000 of 5,000 pieces took four days, it works out when the rest will finish and compares that with your due date."),
         ("What if it hears a number wrong?", "It compares each count with the step before. If they can't both be true, it asks both people again. You can also correct any count yourself."),
         ("Who gets a call, and when?", "Only people who have agreed, between 9 am and 8 pm. Anyone can ask it to stop. Night shifts aren't covered yet."),
         ("Does it track my workers?", "No. It asks about the order. It keeps no attendance, location or scores."),
+        ("Do my people need a new app?", "No. They answer a phone call, or send a voice note or a text on WhatsApp."),
         ("What does it cost?", "A 45-second call costs about ₹4 at Sarvam's December 2026 rates. Five people called twice a day is about ₹1,000 a month, plus ₹59 for the phone number."),
       ) %}
       <details><summary>{{ question }}</summary><p>{{ answer }}</p></details>

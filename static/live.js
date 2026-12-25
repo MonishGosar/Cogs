@@ -59,8 +59,9 @@ async function send(url, body) {
     const answer = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
     });
-    if (answer.ok) { await refresh(); return true; }
-    toast((await answer.json()).message);
+    const data = await answer.json();
+    if (answer.ok) { await refresh(); if (data.message) toast(data.message); return true; }
+    toast(data.message);
   } catch {
     toast("No internet right now. Please try again.");
   }

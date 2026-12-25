@@ -29,13 +29,14 @@
     <div id="checked" hidden>
       <h2 id="count" aria-live="polite"></h2>
       <ol class="found" id="found"></ol>
-      <label class="tick"><input type="checkbox" id="consent"> <span>Everyone on this list has agreed to get AI calls, and knows that the calls are recorded.</span></label>
+      <label class="tick"><input type="checkbox" id="consent"> <span>Everyone on this list has agreed to talk to an AI by phone or WhatsApp, and knows that calls are recorded.</span></label>
       <p class="aside">Haven't asked them yet? Leave this empty. They'll be saved as “Waiting for a yes” and won't be called.</p>
       <p class="problem" id="save-problem" role="alert" hidden></p>
       <button class="button" type="button" id="save"></button>
     </div>
   </details>
 
+  {% if chat and size %}<div class="join">{{ parts.joining(chat) }}</div>{% endif %}
   {% if size %}
   <div class="find">
     <label for="find">Find a person</label>
@@ -71,7 +72,7 @@
 <template id="edit">
   <form novalidate>
     {{ parts.fields() }}
-    <label class="tick"><input type="checkbox" name="consent"> <span>This person has agreed to get AI calls, and knows that the calls are recorded.</span></label>
+    <label class="tick"><input type="checkbox" name="consent"> <span>This person has agreed to talk to an AI by phone or WhatsApp, and knows that calls are recorded.</span></label>
     <p class="problem" role="alert" hidden></p>
     <div class="do">
       <button class="button line" type="submit">Save changes</button>

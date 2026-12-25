@@ -15,7 +15,7 @@ from db import IST
 
 NOW = datetime(2026, 12, 24, 12, 30, tzinfo=IST)
 CALM = {"blocked": 0.05, "needs_owner": 0.05, "specific": 0.9, "urgent": 0.02, "stop_calls": 0.02, "wrong_person": 0.02, "patched": 0.02}
-FORM = {"done": 350, "problem": "Plating chemical has run out", "who": "Suresh", "day": "today", "time": "14:00"}
+FORM = {"done": 350, "counted": "total", "problem": "Plating chemical has run out", "who": "Suresh", "day": "today", "time": "14:00"}
 SAID = "worker: 350 are done. The chemical has run out. Suresh will bring it by 2."
 
 
@@ -59,7 +59,7 @@ def test_tomorrow_without_a_time_means_by_the_evening():
 
 @pytest.mark.parametrize("form", ["", "not json", "[]", "null", "{}"])
 def test_a_broken_answer_is_empty_not_wrong(form):
-    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "problem": "", "who": "", "by": None}
+    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "counted": "unknown", "problem": "", "who": "", "by": None}
 
 
 def test_a_missing_answer_from_prism_counts_as_no_answer():
@@ -74,6 +74,14 @@ def test_a_missing_answer_from_prism_counts_as_no_answer():
 def test_every_failure_says_what_to_do(fail, words):
     with pytest.raises(sarvam.Trouble, match=words):
         sarvam.hear(stand_in(fail=fail), "a.ogg", b"")
+
+
+def test_a_translation_that_changes_a_number_is_not_sent():
+    says = lambda words: Box(text=Box(translate=lambda **d: Box(translated_text=words)))
+    assert sarvam.translate(says("3,000 हो गए"), "3,000 are done", "Hindi") == "3,000 हो गए"
+    assert sarvam.translate(says("300 हो गए"), "3,000 are done", "Hindi") == "3,000 are done"
+    assert sarvam.translate(says(""), "Thank you", "Marathi") == "Thank you"
+    assert sarvam.translate(None, "Thank you", "English") == "Thank you"
 
 
 def test_no_key_stops_before_any_request(monkeypatch):

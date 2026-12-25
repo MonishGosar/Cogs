@@ -50,7 +50,7 @@
   {% if page == "today" %}
   {% if view.headline[0].startswith("Add your team") %}<a class="button" href="/steps">Set up your factory</a>
   {% else %}
-  <button class="button{{ ' line' if view.needs }}" type="button" data-do="start"{{ " disabled" if view.running }}>{{ "Calling now" if view.running else "Call everyone" }}</button>
+  <button class="button{{ ' line' if view.needs }}" type="button" data-do="start"{{ " disabled" if view.running }}>{{ "Calling now" if view.running else "Ask everyone" if chat else "Call everyone" }}</button>
   {% if sample and view.next_check and not view.running %}<button class="quiet" type="button" data-do="later">Skip to {{ view.next_check }}</button>{% endif %}
   {% endif %}
   {% endif %}

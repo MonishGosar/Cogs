@@ -152,6 +152,13 @@ def current(token):
     return {**row, "file": folder() / f"factory-{row['id']}.db"} if row else None
 
 
+def file_of(email):
+    """The database file of the account with this email, or None if they have never signed in."""
+    with connect() as con:
+        row = con.execute("SELECT id FROM accounts WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
+    return folder() / f"factory-{row['id']}.db" if row else None
+
+
 def sign_out(token):
     with connect() as con:
         con.execute("DELETE FROM sessions WHERE token = ?", (mark(token or ""),))

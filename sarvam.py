@@ -13,7 +13,8 @@ from sarvamai.core.api_error import ApiError
 
 import judge
 
-HEAR, JUDGE, READ = "saaras:v4", "sarvam-prism", "sarvam-105b-conversations"
+HEAR, JUDGE, READ, TRANSLATE = "saaras:v4", "sarvam-prism", "sarvam-105b-conversations", "mayura:v1"
+CODES = {"Hindi": "hi-IN", "Marathi": "mr-IN", "Gujarati": "gu-IN", "English": "en-IN"}
 # Shop-floor words to listen for. One fixed list for every recording, so it never gives an answer away.
 WORDS = ["casting", "polishing", "plating", "stone setting", "packing", "furnace", "billet", "rolling", "bearing",
          "shear", "dispatch", "chemical", "maal", "piece", "tonne", "lathe", "milling", "grinding"]
@@ -21,6 +22,10 @@ WORDS = ["casting", "polishing", "plating", "stone setting", "packing", "furnace
 
 class Trouble(Exception):
     """Sarvam could not answer. The message says what to do about it."""
+
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 def connect():
@@ -37,7 +42,7 @@ def ask(call, **details):
         raise Trouble({
             401: "Sarvam refused the key. Check SARVAM_API_KEY in .env.", 403: "Sarvam refused the key. Check SARVAM_API_KEY in .env.",
             402: "There are no Sarvam credits left.", 429: "Sarvam is getting too many requests. Wait a minute and try again.",
-        }.get(error.status_code, f"Sarvam answered with error {error.status_code}.")) from error
+        }.get(error.status_code, f"Sarvam answered with error {error.status_code}."), error.status_code) from error
     except httpx.HTTPError as error:
         raise Trouble("Could not reach Sarvam. Check the internet and try again.") from error
 
@@ -58,12 +63,27 @@ def answers(client, turns):
         return None
 
 
+def translate(client, text, language):
+    """Our short English reply in the worker's language. Falls back to English rather than send a wrong number."""
+    code = CODES.get(language, "en-IN")
+    if code == "en-IN":
+        return text
+    try:
+        said = ask(client.text.translate, input=text, source_language_code="en-IN", target_language_code=code,
+                   model=TRANSLATE, mode="modern-colloquial", numerals_format="international").translated_text or ""
+    except Trouble:
+        return text
+    digits = lambda words: sorted(re.findall(r"\d+", words.replace(",", "")))
+    return said if said.strip() and digits(said) == digits(text) else text
+
+
 # --- Counts and promises --------------------------------------------------
 
 DETAILS = {
-    "type": "object", "additionalProperties": False, "required": ["done", "problem", "who", "day", "time"],
+    "type": "object", "additionalProperties": False, "required": ["done", "counted", "problem", "who", "day", "time"],
     "properties": {
-        "done": {"type": ["integer", "null"], "description": "How many pieces or tonnes are finished in total, only if a number was said"},
+        "done": {"type": ["integer", "null"], "description": "How many pieces or tonnes are finished, only if a number was said"},
+        "counted": {"type": "string", "enum": ["today", "total", "unknown"], "description": "Whether that number is for today only or everything so far. unknown unless the worker made it clear"},
         "problem": {"type": "string", "description": "What is in the way, in at most ten plain English words. Empty if nothing is"},
         "who": {"type": "string", "description": "Who will fix it, exactly as named. Empty if nobody was named"},
         "day": {"type": "string", "enum": ["today", "tomorrow", "none"], "description": "The day it will be fixed. none if no time was given"},
@@ -93,7 +113,8 @@ def check(form, said, now):
     numbers = {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", said)}
     return {
         "done": done if isinstance(done, int) and not isinstance(done, bool) and done in numbers else None,
-        "problem": str(form.get("problem") or ""),
+        "counted": form.get("counted") if form.get("counted") in ("today", "total") else "unknown",
+        "problem": str(form.get("problem") or "").strip()[:200],
         "who": str(form.get("who") or "") if str(form.get("who") or "").casefold() in said.casefold() else "",
         "by": promised(form.get("day"), form.get("time"), now),
     }

@@ -79,7 +79,7 @@
   <details data-key="story-{{ item.id }}">
     <summary>What happened</summary>
     {{ story(item) }}
-    {% if item.quote %}<blockquote><span lang="{{ item.quote_lang }}">“{{ item.quote }}”</span> <small>{{ item.quote_en }}</small></blockquote>{% endif %}
+    {% if item.quote %}<blockquote><span{% if item.quote_lang %} lang="{{ item.quote_lang }}"{% endif %}>“{{ item.quote }}”</span> <small>{{ item.quote_en }}</small></blockquote>{% endif %}
   </details>
 </article>
 {% endmacro %}
@@ -124,6 +124,11 @@
   {% if edit %}<button class="quiet" type="button" data-do="remove" data-id="{{ order.id }}" data-name="{{ order.title }}">Remove this order</button>{% endif %}
 </section>
 {% endfor %}
+{% endmacro %}
+
+
+{% macro joining(chat) %}
+<p>Ask each person to open <a href="{{ chat.link }}">this WhatsApp link</a> and send the message in it, “{{ chat.hello }}”. After that they can send a voice note or a text at any time.</p>
 {% endmacro %}
 
 

@@ -8,14 +8,15 @@ from datetime import timedelta
 from math import ceil
 
 LIVE = ("queued", "calling", "processing")
-ANSWERS = ("urgent", "stuck", "unclear", "no_answer", "failed", "fine")
+ANSWERS = ("urgent", "stuck", "unclear", "no_answer", "failed", "asked", "fine")
 
 # What each state is called on screen, the one that matters most first.
 WORDS = {
     "urgent": "Call now", "stuck": "Stuck", "unclear": "Not clear",
     "processing": "Reading the answer", "calling": "Calling", "queued": "Next to call",
     "no_answer": "No answer", "failed": "Call did not go through",
-    "waiting": "Waiting for a yes", "none": "Not called yet",
+    "asked": "Waiting for an answer",
+    "waiting": "Waiting for a yes", "none": "Not asked yet",
     "sorted": "Sorted", "fine": "Says it's on track",
 }
 
@@ -89,6 +90,8 @@ def call_time(moment):
 
 def next_call(item):
     """When the AI calls about this again."""
+    if item.get("asked_at"):
+        return call_time(item["asked_at"] + ASK_AGAIN)
     if item["look"] == "stuck":
         return call_time(item["promise"]["by"] + CHECK_AFTER)
     return call_time(item["at"] + ASK_AGAIN)
@@ -109,8 +112,14 @@ def why_owner(item, order, now):
             return f"{who} has changed the time twice. It is now {when(by, now)}."
         if order and by.date() > order["due"]:
             return f"{who} says {when(by, now)}, which is after the order is due."
-    if item["look"] in ("unclear", "no_answer", "failed") and item.get("tries", 1) >= MOST_TRIES:
-        return f"Called {item['name']} twice, and there is still no clear answer."
+        if item.get("asked", 0) >= MOST_TRIES and now >= next_call(item):
+            return f"Asked {who} twice, and there is still no answer."
+        if not item.get("asked") and now >= next_call(item) + ASK_AGAIN:
+            return f"{who} said {when(by, now)}, and we couldn't reach them to check."
+    if item["look"] == "asked" and item.get("asked", 0) >= MOST_TRIES and now >= next_call(item):
+        return f"Asked {item['name']} twice, and there is no answer yet."
+    if item["look"] in ("unclear", "no_answer", "failed") and (item.get("tries", 1) >= MOST_TRIES or (item.get("asked") and now >= next_call(item))):
+        return f"Asked {item['name']} twice, and there is still no clear answer."
     return None
 
 
@@ -122,6 +131,8 @@ def follow_up(item, now):
         return {"title": promise["what"], "text": f"{promise['who']} said {when(promise['by'], now)}.", "next": f"Checking {at}"}
     if item["look"] == "unclear":
         return {"title": item["text"], "text": f"{item['name']}, {item['step']}", "next": f"Asking again {at}"}
+    if item["look"] == "asked":
+        return {"title": f"Waiting for {item['name']}.", "text": item["step"] or item.get("task", ""), "next": f"Asking again {at}"}
     return {"title": f"{item['name']} didn't answer.", "text": item["step"], "next": f"Calling again {at}"}
 
 
@@ -211,7 +222,7 @@ def build(orders, items, now, sample, steps=(), flow=True):
             promised = (item.get("promise") or {}).get("who") or item["name"]  # whoever holds the answer
             view["needs"].append({**item, "why": reason, "order_line": order_line(card), "late": card["late"] if late_here else None,
                                   "call": promised, "phone": phones.get(promised)})
-        elif item["look"] in ("stuck", "unclear", "no_answer", "failed"):
+        elif item["look"] in ("stuck", "unclear", "no_answer", "failed", "asked"):
             view["following"].append({**item, **follow_up(item, now), "next_at": next_call(item)})
         else:
             view["well"].append(item)
@@ -244,7 +255,7 @@ def headline(view):
             return ["Add your team to start."]
         if waiting == len(view["idle"]):
             return ["Nobody can be called yet.", say(waiting, "person still needs to say yes.", "people still need to say yes.")]
-        return ["No calls yet today."]
+        return ["Nobody has been asked yet today."]
     out = [say(len(view["needs"]), "thing needs you.", "things need you.")] if view["needs"] else []
     if view["live"]:
         calling = sum(item["look"] == "calling" for item in view["live"])
@@ -258,7 +269,7 @@ def headline(view):
         return [orders_headline(view["orders"])[0]]
     # A call tells us what people said, not what is true. And nobody speaks for those we never called.
     if view["idle"]:
-        return ["Nobody reported a problem so far.", say(len(view["idle"]), "person was not called.", "people were not called.")]
+        return ["Nobody reported a problem so far.", say(len(view["idle"]), "person was not asked.", "people were not asked.")]
     return ["Nobody reported a problem."]
 
 

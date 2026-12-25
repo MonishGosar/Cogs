@@ -153,7 +153,7 @@ def test_teams_side_by_side_are_never_compared():
 
 def test_a_calm_headline_only_when_everyone_was_reached_and_nothing_is_late():
     assert view(item())["headline"] == ["Nobody reported a problem."]
-    assert view(item(), item(state="none", id=2), item(state="waiting", id=3))["headline"] == ["Nobody reported a problem so far.", "Two people were not called."]
+    assert view(item(), item(state="none", id=2), item(state="waiting", id=3))["headline"] == ["Nobody reported a problem so far.", "Two people were not asked."]
     assert view(item(), item("no_answer", id=2))["headline"][0] == "Nothing needs you right now."
     assert view(item(), orders=[order(Cutting=(600, MON, NOW))])["headline"] == ["One order may be late."]
 
@@ -166,7 +166,7 @@ def test_while_calls_are_running():
 
 def test_before_the_first_call():
     assert view()["headline"] == ["Add your team to start."]
-    assert view(item(state="none"))["headline"] == ["No calls yet today."]
+    assert view(item(state="none"))["headline"] == ["Nobody has been asked yet today."]
     assert view(item(state="waiting"))["headline"][0] == "Nobody can be called yet."
     assert view(orders=[])["orders_headline"] == ["Add your first order."]
     assert view()["orders_headline"] == ["No counts yet."]

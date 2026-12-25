@@ -69,6 +69,7 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
 .add[open] { padding-bottom: 1.25rem; }
 .add textarea { display: block; margin-top: .5rem; }
 .sheet { margin-top: .75rem; }
+.join { max-width: 44rem; margin-bottom: 1.5rem; }
 .sheet input { flex: 1 1 16rem; max-width: 32rem; }
 .from { grid-column: 1 / -1; }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }

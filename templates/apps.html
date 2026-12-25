@@ -8,6 +8,11 @@
 </header>
 <main class="wide">
   <ul class="rows apps">
+    <li class="row">
+      <span><b>WhatsApp</b> <span class="said">Your team answers with a voice note or a text.</span></span>
+      <span class="aside">{{ "On" if chat else "Not set up for this factory yet" }}</span>
+      {% if chat %}<span class="said">{{ parts.joining(chat) }}</span>{% endif %}
+    </li>
     {% for name, app in apps.items() %}
     <li class="row">
       <span><b>{{ app.title }}</b> <span class="said">{{ app.does }}</span></span>

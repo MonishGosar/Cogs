@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS workers (
     step_id INTEGER REFERENCES steps(id) ON DELETE SET NULL,
     task TEXT NOT NULL,
     consent_at TEXT,  -- empty until they say yes; nobody is called while it is empty
-    stopped_at TEXT
+    stopped_at TEXT,
+    heard_at TEXT     -- their last message to us; WhatsApp lets us write freely for a day after it
 );
 CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY,
@@ -37,9 +38,25 @@ CREATE TABLE IF NOT EXISTS counts (
     step_id INTEGER NOT NULL REFERENCES steps(id) ON DELETE CASCADE,
     done INTEGER NOT NULL,
     since TEXT NOT NULL,  -- the day work on this step began
+    base INTEGER NOT NULL DEFAULT 0,  -- the count before today, for people who say "350 today"
     at TEXT NOT NULL,     -- when this count was given
     PRIMARY KEY (order_id, step_id)
 );
+CREATE TABLE IF NOT EXISTS answers (
+    id INTEGER PRIMARY KEY,
+    person_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    at TEXT NOT NULL,
+    outside_id TEXT UNIQUE,    -- the message it came from, so nothing is counted twice
+    status TEXT NOT NULL,      -- urgent, stuck, unclear or fine; asked while we wait for a first answer
+    text TEXT NOT NULL,        -- the fact, in English
+    words TEXT NOT NULL DEFAULT '',    -- their own words
+    english TEXT NOT NULL DEFAULT '',
+    what TEXT, who TEXT, by TEXT, was TEXT, moved INTEGER NOT NULL DEFAULT 0,  -- the promise
+    asked INTEGER NOT NULL DEFAULT 0, asked_at TEXT,  -- follow-ups we sent about it
+    sorted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS handled (outside_id TEXT PRIMARY KEY);  -- messages we have finished with
 CREATE TABLE IF NOT EXISTS stopped (phone TEXT PRIMARY KEY, at TEXT NOT NULL);  -- outlives the person's row
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -239,7 +256,8 @@ def list_orders():
         counts = con.execute("SELECT counts.*, steps.name FROM counts JOIN steps ON steps.id = step_id").fetchall()
     for order in orders:
         order["due"] = date.fromisoformat(order["due"])
-        order["counts"] = {c["name"]: {"done": c["done"], "since": date.fromisoformat(c["since"]), "at": datetime.fromisoformat(c["at"])}
+        order["counts"] = {c["name"]: {"done": c["done"], "since": date.fromisoformat(c["since"]), "at": datetime.fromisoformat(c["at"]),
+                                       "base": c["base"] if c["at"][:10] == now()[:10] else c["done"]}
                            for c in counts if c["order_id"] == order["id"]}
     return orders
 
@@ -269,10 +287,96 @@ def set_count(order_id, step, done):
             raise Invalid("This order or step is no longer there. Reload the page.")
         if done > row["target"]:
             raise Invalid(f"The order is for {row['target']}. Check the number.")
-        con.execute("INSERT INTO counts VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET done = excluded.done, at = excluded.at",
-                    (order_id, row["id"], done, now()[:10], now()))
+        con.execute("INSERT INTO counts (order_id, step_id, done, since, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET"
+                    " base = CASE WHEN substr(counts.at, 1, 10) < substr(excluded.at, 1, 10) THEN counts.done ELSE base END,"
+                    " done = excluded.done, at = excluded.at", (order_id, row["id"], done, now()[:10], now()))
 
 
 def delete_order(order_id):
     with connect() as con:
         con.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+
+
+# --- What people told us --------------------------------------------------
+
+def person_with(phone):
+    return next((p for p in list_people() if p["phone"] == phone), None)
+
+
+def heard_from(person_id):
+    with connect() as con:
+        con.execute("UPDATE workers SET heard_at = ? WHERE id = ?", (now(), person_id))
+
+
+def is_handled(outside_id):
+    with connect() as con:
+        return con.execute("SELECT 1 FROM handled WHERE outside_id = ?", (outside_id,)).fetchone() is not None
+
+
+def handled(outside_id):
+    with connect() as con:
+        con.execute("INSERT OR IGNORE INTO handled VALUES (?)", (outside_id,))
+
+
+def add_answer(person_id, status, text, outside_id=None, order_id=None, words="", english="", promise=None, asked=0):
+    """Saves one answer. False if this message was already saved."""
+    promise = promise or {}
+    by, was = (moment.isoformat(timespec="minutes") if moment else None for moment in (promise.get("by"), promise.get("was")))
+    with connect() as con:
+        return con.execute(
+            "INSERT OR IGNORE INTO answers (person_id, order_id, at, outside_id, status, text, words, english, what, who, by, was, moved, asked, asked_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (person_id, order_id, now(), outside_id, status, text, words, english, promise.get("what"), promise.get("who"), by, was,
+             promise.get("moved", 0), asked, now() if asked else None)).rowcount == 1
+
+
+def answers():
+    """Everything people told us, oldest first, with times and promises ready to use."""
+    with connect() as con:
+        rows = [dict(row) for row in con.execute("SELECT * FROM answers ORDER BY at, id")]
+    moment = lambda text: datetime.fromisoformat(text) if text else None
+    for row in rows:
+        row.update(at=moment(row["at"]), asked_at=moment(row["asked_at"]))
+        row["promise"] = {"what": row["what"], "who": row["who"], "by": moment(row["by"]), "was": moment(row["was"]), "moved": row["moved"]} if row["who"] else None
+    return rows
+
+
+def move_promise(answer_id, by):
+    """The same promise with a new time. The old time is kept, so a slip can be seen."""
+    with connect() as con:
+        con.execute("UPDATE answers SET was = coalesce(was, by), by = ?, moved = moved + 1, asked = 0, asked_at = NULL WHERE id = ? AND by <> ?",
+                    (by.isoformat(timespec="minutes"), answer_id, by.isoformat(timespec="minutes")))
+
+
+def sort_answer(answer_id, done=True):
+    with connect() as con:
+        con.execute("UPDATE answers SET sorted_at = ? WHERE id = ?", (now() if done else None, answer_id))
+
+
+def asked_about(answer_id):
+    with connect() as con:
+        con.execute("UPDATE answers SET asked = asked + 1, asked_at = ? WHERE id = ?", (now(), answer_id))
+
+
+def items(moment):
+    """One entry for each person who can be asked, with their latest answer. Yesterday's good news does not count today."""
+    said, team, out = answers(), list_people(), []
+    names = {p["id"]: p["name"].casefold() for p in team}
+    for person in team:
+        if person["stopped_at"]:
+            continue
+        mine = [a for a in said if a["person_id"] == person["id"]]
+        last = next((a for a in reversed(mine) if a["at"].date() == moment.date() or (a["status"] in ("urgent", "stuck") and not a["sorted_at"])), None)
+        if not last:
+            out.append({**person, "state": "none" if person["consent_at"] else "waiting"})
+            continue
+        # The story also holds what the person who made the promise said.
+        holder = (last["promise"] or {}).get("who", "").casefold()
+        told = [a for a in said if a["status"] != "asked" and a["at"].date() == moment.date()
+                and (a["person_id"] == person["id"] or (holder and holder == names.get(a["person_id"])))]
+        out.append({**person, "id": last["id"], "person_id": person["id"], "order": last["order_id"], "state": "done", "status": last["status"],
+                    "text": last["text"], "at": last["at"], "promise": last["promise"], "sorted": bool(last["sorted_at"]),
+                    "asked": last["asked"], "asked_at": last["asked_at"], "tries": sum(a["status"] == "unclear" and a["at"].date() == moment.date() for a in mine),
+                    "quote": last["words"], "quote_lang": "", "quote_en": last["english"] if last["english"] != last["words"] else "",
+                    "story": [(a["at"], a["text"]) for a in told]})
+    return out

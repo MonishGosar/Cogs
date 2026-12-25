@@ -38,7 +38,7 @@ def test_bad_numbers_are_refused(text):
 def test_add_then_show_on_today(owner):
     assert add(owner).json() == {"added": 1, "left": []}
     page = owner.get("/today").text
-    assert "No calls yet today." in page and "Asha" in page and "Sample" not in page
+    assert "Nobody has been asked yet today." in page and "Asha" in page and "Sample" not in page
 
 
 def test_good_rows_are_saved_and_bad_ones_come_back(owner):
@@ -231,4 +231,4 @@ def test_names_are_escaped(owner):
 def test_owner_is_told_calls_are_not_ready(owner):
     add(owner)
     answer = owner.post("/api/rounds")
-    assert answer.status_code == 503 and "aren't connected yet" in answer.json()["message"]
+    assert answer.status_code == 503 and "aren't set up yet" in answer.json()["message"]

@@ -14,15 +14,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import judge
+import intake
 import sarvam
 import today
 from db import IST
 from settings import load_env
 
 SOUND = {".ogg", ".opus", ".mp3", ".wav", ".m4a", ".aac", ".amr", ".flac", ".webm", ".mp4"}
-WORST_FIRST = ("urgent", "stuck", "unclear", "fine")
-ASKED = "How much is done at {step} today? Is anything in the way? Who will fix it, and by when?"
 
 
 def label(path):
@@ -30,28 +28,17 @@ def label(path):
     match = re.fullmatch(r"(.*?)\s*(?:\((\w+)\))?", path.stem.strip())
     *step, name = (match[1] or "Someone").split() or ["Someone"]
     truth = (match[2] or "").lower()
-    return {"step": " ".join(step) or "Unknown step", "name": name, "truth": truth if truth in WORST_FIRST else None}
+    return {"step": " ".join(step) or "Unknown step", "name": name, "truth": truth if truth in intake.WORST_FIRST else None}
 
 
 def listen(client, path, now):
     """One voice note, all the way to what the owner would see."""
     who = label(path)
     heard = sarvam.hear(client, path.name, path.read_bytes())
-    asked = {"speaker": "assistant", "text": ASKED.format(step=who["step"])}
-
-    # Judged twice, on their own words and on the English. If the two differ, the more worrying one counts.
-    statuses = []
-    for text in (heard["words"], heard["english"]):
-        turns = [{"role": "worker", "text": text}]
-        found = sarvam.answers(client, [asked, {"speaker": "worker", "text": text}]) if text.strip() else None
-        statuses.append(judge.decide(found, turns, enough=1))
-    status = min(statuses, key=WORST_FIRST.index)
-
-    both = [asked, {"speaker": "worker", "text": heard["words"]}, {"speaker": "worker, in English", "text": heard["english"]}]
-    more = sarvam.details(client, both, now)
-    item = {"id": 1, **who, "order": None, "state": "done", "status": status, "at": now, "text": more["problem"] or heard["english"],
-            "promise": {"what": more["problem"] or "It", "who": more["who"] or who["name"], "by": more["by"]} if more["by"] else None}
-    return {**who, **heard, "status": status, "done": more["done"], "screen": screen(item, now)}
+    found = intake.read(client, who["step"], heard["words"], heard["english"], now)
+    item = {"id": 1, **who, "order": None, "state": "done", "status": found["status"], "at": now, "text": intake.sentence(found["problem"]) or heard["english"],
+            "promise": {"what": found["problem"] or "It", "who": found["who"] or who["name"], "by": found["by"]} if found["by"] else None}
+    return {**who, **heard, "status": found["status"], "done": found["done"], "screen": screen(item, now)}
 
 
 def screen(item, now):
