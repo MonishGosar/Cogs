@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Real people never go in this repo
+*.db
+*.db-*
+recordings/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Working notes, kept local
+ATKA_BUILD_PLAN.md
