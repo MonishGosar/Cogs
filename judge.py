@@ -43,11 +43,12 @@ ASKED = 0.7      # stopping calls for good, or treating it as the wrong person, 
 ENOUGH_TURNS = 2
 
 
-def decide(answers, turns):
+def decide(answers, turns, enough=ENOUGH_TURNS):
     """The status after a connected call: urgent, stuck, unclear or fine.
 
     answers: question name to a number from 0 to 1, or None when Prism could not answer.
     turns: dicts with role ("agent" or "worker") and text.
+    enough: how many times the worker must speak before "fine" is believed. A voice note is one turn.
     """
     if not usable(answers):
         return "unclear"
@@ -57,7 +58,7 @@ def decide(answers, turns):
         return "unclear"
     if max(answers["blocked"], answers["needs_owner"]) >= STUCK:
         return "stuck"
-    if len([t for t in turns if t["role"] == "worker" and t["text"].strip()]) < ENOUGH_TURNS:
+    if len([t for t in turns if t["role"] == "worker" and t["text"].strip()]) < enough:
         return "unclear"
     if max(answers["blocked"], answers["needs_owner"]) >= DOUBT or answers["specific"] < CONCRETE:
         return "unclear"

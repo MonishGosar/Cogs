@@ -1,4 +1,4 @@
-sarvamai>=0.1.43
+sarvamai>=0.1.50
 fastapi
 uvicorn
 jinja2
