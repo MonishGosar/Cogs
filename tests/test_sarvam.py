@@ -53,13 +53,50 @@ def test_numbers_written_with_commas_are_understood():
     assert sarvam.check({**FORM, "done": 100000}, "worker: 1,00,000 pieces", NOW)["done"] == 100000
 
 
+def test_a_number_in_our_own_question_is_not_an_answer():
+    turns = [{"speaker": "assistant", "text": "The last count is 350. How many are done now?"}, {"speaker": "worker", "text": "All fine, the line is running."}]
+    assert sarvam.details(stand_in(), turns, NOW)["done"] is None
+
+
+@pytest.mark.parametrize("day, clock, expected", [
+    ("tomorrow", "10 o'clock", (25, 10)), ("today", "2 o'clock", (24, 14)), ("today", "02:00", (24, 14)), ("tomorrow", "5", (25, 17)),
+    ("today", "2 pm", (24, 14)), ("tomorrow", "8 a.m.", (25, 8)), ("today", "4.30 pm", (24, 16)), ("today", "soon", None), ("today", "27 o'clock", None)])
+def test_times_the_way_sarvam_really_writes_them(day, clock, expected):
+    moment = sarvam.promised(day, clock, NOW)
+    assert (moment and (moment.day, moment.hour)) == expected
+
+
+def test_the_translation_never_changes_a_count():
+    # Real answer, 26 December: the Hindi said 4800 and the English said 4820.
+    turns = [{"speaker": "worker", "text": "4800 पीस हो गए हैं"}, {"speaker": "worker, in English", "text": "There are 4820 pieces in total"}]
+    assert sarvam.details(stand_in(form={**FORM, "done": 4820}), turns, NOW)["done"] is None
+    assert sarvam.details(stand_in(form={**FORM, "done": 4800}), turns, NOW)["done"] == 4800
+
+
+def test_numbers_said_as_words_are_read_from_the_english():
+    turns = [{"speaker": "worker", "text": "ग्यारह बजे से बंद है"}, {"speaker": "worker, in English", "text": "Closed since 11 o'clock"}]
+    assert sarvam.details(stand_in(form={**FORM, "since": "11 o'clock"}), turns, NOW)["since"].hour == 11
+
+
+@pytest.mark.parametrize("problem, kept", [("Nothing in the way", ""), ("No problem at all.", ""), ("None", ""), ("No truck for the next load", "No truck for the next load")])
+def test_no_problem_is_not_a_problem(problem, kept):
+    assert sarvam.check({**FORM, "problem": problem}, SAID, NOW)["problem"] == kept
+
+
+@pytest.mark.parametrize("since, said, hour", [
+    ("11:00", "worker: stopped since 11", 11), ("11:00", "worker: stopped", None), ("15:00", "worker: stopped at 3", None), ("", "worker: 11", None), ("nonsense", "worker: 11", None)])
+def test_when_it_stopped_is_kept_only_if_it_was_said(since, said, hour):
+    kept = sarvam.check({**FORM, "since": since}, said, NOW)["since"]
+    assert (kept and kept.hour) == hour
+
+
 def test_tomorrow_without_a_time_means_by_the_evening():
     assert sarvam.promised("tomorrow", "", NOW) == datetime(2026, 12, 25, 18, tzinfo=IST)
 
 
 @pytest.mark.parametrize("form", ["", "not json", "[]", "null", "{}"])
 def test_a_broken_answer_is_empty_not_wrong(form):
-    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "counted": "unknown", "problem": "", "who": "", "by": None}
+    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "counted": "unknown", "problem": "", "who": "", "by": None, "since": None}
 
 
 def test_a_missing_answer_from_prism_counts_as_no_answer():

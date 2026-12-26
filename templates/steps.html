@@ -6,6 +6,7 @@
   ("Machine shop", "yes", ["Raw material", "Turning", "Milling", "Grinding", "Inspection", "Dispatch"]),
   ("Foundry", "yes", ["Moulding", "Melting", "Pouring", "Fettling", "Inspection", "Dispatch"]),
   ("Fabrication unit", "yes", ["Cutting", "Fitting", "Welding", "Painting", "Dispatch"]),
+  ("Large plant", "yes", ["Sales order", "Drawing approval", "Purchase", "Production", "Quality check", "Dispatch"]),
   ("Departments", "no", ["Production", "Maintenance", "Stores"]),
 ] %}
 {% block body %}
@@ -28,8 +29,9 @@
     </fieldset>
     <fieldset>
       <legend>Your steps</legend>
+      <p class="aside">Give each step its own date: how many days before the order is due it must finish. If a step falls behind that date, {{ brand }} asks what is holding it up.</p>
       <ol class="work down" id="list">
-        {% for step in steps if step.name %}{{ row(step.name, step.people | length) }}{% endfor %}
+        {% for step in steps if step.name %}{{ row(step.name, step.people | length, leads.get(step.name, 0)) }}{% endfor %}
       </ol>
       <button class="quiet" type="button" id="more">Add another</button>
     </fieldset>
@@ -37,11 +39,12 @@
     <button class="button" type="submit">Save steps</button>
   </form>
 </main>
-<template id="row">{{ row("", 0) }}</template>
+<template id="row">{{ row("", 0, 0) }}</template>
 {% endblock %}
-{% macro row(name, size) %}
+{% macro row(name, size, lead) %}
 <li class="step none" data-was="{{ name }}" data-size="{{ size }}">
   <input value="{{ name }}" maxlength="60" autocomplete="off" aria-label="Step name">
+  <label class="lead">Finish <input name="lead" inputmode="numeric" maxlength="3" autocomplete="off" value="{{ lead }}" aria-label="How many days before the order is due"> days before</label>
   <span class="aside">{{ size }} {{ "person" if size == 1 else "people" }}</span>
   <span class="moves">
     <button class="quiet" type="button" data-do="up">Up</button>

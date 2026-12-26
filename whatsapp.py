@@ -96,7 +96,12 @@ def voice(message):
 
 def handle(client, message, now):
     """One message, from arrival to reply."""
-    person = db.person_with(message["from"].removeprefix("whatsapp:"))
+    phone = message["from"].removeprefix("whatsapp:")
+    person = db.person_with(phone)
+    if phone == owner():
+        db.setting("owner_heard", now.isoformat())  # WhatsApp now lets us write to them for a day
+        if not person:
+            return send({"phone": phone}, "You will get a message here as soon as something needs you.")
     if not person or person["stopped_at"]:
         return  # strangers, and people who asked us to stop, are left alone
     body = (message.get("body") or "").strip()
@@ -152,7 +157,7 @@ def ask_everyone(client, now):
         if not reachable(person, now):
             away.append(person["name"])
             continue
-        send(person, sarvam.translate(client, intake.QUESTION.format(step=person["step"] or "your work"), person["language"]))
+        send(person, sarvam.translate(client, intake.ask(person, now), person["language"]))
         db.add_answer(person["id"], "asked", "Asked for today's count.", asked=1)
         asked += 1
     return {"asked": asked, "away": away}
@@ -170,15 +175,57 @@ def chase(client, now):
         person = team.get((promise["who"] if promise else item["name"]).casefold())
         if not person or not reachable(person, now):
             continue  # after a while the owner is told that we could not check
-        text = f"{intake.sentence(promise['what'])} Is it done? If not, by when?" if promise else intake.QUESTION.format(step=person["step"] or "your work")
+        text = f"{intake.sentence(promise['what'])} Is it done? If not, by when?" if promise else intake.ask(person, now)
         send(person, sarvam.translate(client, text, person["language"]))
         db.asked_about(item["id"])
+
+
+def heads_up(client, now):
+    """Reminds people whose step is due by tomorrow, or behind, and asks where it stands. Once a day each."""
+    if today.call_time(now) != now:
+        return
+    leads, answers = db.get_process()["leads"], db.answers()
+    for person in db.list_people():
+        order, key = intake.pick_order(person["step"], ""), f"heads-up-{person['id']}-{now.date()}"
+        if not order or not reachable(person, now) or db.is_handled(key):
+            continue
+        mine = [a for a in answers if a["person_id"] == person["id"]]
+        if any(a["at"].date() == now.date() for a in mine) or (mine and mine[-1]["status"] in ("urgent", "stuck") and not mine[-1]["sorted_at"]):
+            continue  # we have spoken today, or their problem is being chased already
+        near = today.step_due(order, person["step"], leads) <= now.date() + timedelta(days=1)
+        if near or today.slipping(order, person["step"], leads, now):
+            send(person, sarvam.translate(client, intake.ask(person, now), person["language"]))
+            db.add_answer(person["id"], "asked", "Reminded of the date and asked for a count.", asked=1)
+            db.handled(key)
+
+
+def owner():
+    """The owner's own WhatsApp number, if they want to hear at once."""
+    try:
+        return db.to_e164(os.environ.get("WHATSAPP_OWNER", ""))
+    except db.Invalid:
+        return None
+
+
+def tell_owner(now):
+    """Sends the owner each thing that needs them, once, as soon as it does. Only danger is sent at night."""
+    phone, heard = owner(), db.setting("owner_heard")
+    if not phone or not heard or now - datetime.fromisoformat(heard) >= WINDOW:
+        return
+    for item in today.build(db.list_orders(), db.items(now), now, sample=False, **db.get_process())["needs"]:
+        promise = item.get("promise") or {}
+        key = f"told-{item['id']}-{item['look']}-{promise.get('by')}-{item.get('asked')}"
+        if db.is_handled(key) or (item["look"] != "urgent" and today.call_time(now) != now):
+            continue
+        call = f"Call {item['call']}: {item['phone']}" if item["phone"] else ""
+        send({"phone": phone}, " ".join(filter(None, [f"{item['step'] or item['name']}:", item["text"], item["stopped"], item["why"], item["late"], call])))
+        db.handled(key)
 
 
 # --- Running --------------------------------------------------------------
 
 def look(client, now):
-    """One pass: answer everyone who wrote, then check on what is due."""
+    """One pass: answer everyone who wrote, check on what is due, then tell the owner what needs them."""
     for message in inbox(now):
         sid = message["sid"]
         try:
@@ -191,6 +238,8 @@ def look(client, now):
         fails.pop(sid, None)
         db.handled(sid)
     chase(client, now)
+    heads_up(client, now)
+    tell_owner(now)
 
 
 def run():

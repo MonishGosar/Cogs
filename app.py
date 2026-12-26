@@ -186,7 +186,7 @@ def chat(request):
         return None
     code = os.environ.get("WHATSAPP_JOIN", "").strip()
     hello = f"join {code.removeprefix('join ').strip()}" if code else "Hello"
-    return {"number": whatsapp.number(), "hello": hello, "link": f"https://wa.me/{whatsapp.number().lstrip('+')}?text={quote(hello)}"}
+    return {"owner": bool(whatsapp.owner()), "number": whatsapp.number(), "hello": hello, "link": f"https://wa.me/{whatsapp.number().lstrip('+')}?text={quote(hello)}"}
 
 
 def links(request):
@@ -289,7 +289,7 @@ def team_page(request: Request):
 @app.get("/steps")
 def steps_page(request: Request):
     team, process = setup(request)
-    return page(request, "steps", flow=process["flow"],
+    return page(request, "steps", flow=process["flow"], leads=process.get("leads") or {},
                 steps=today.by_step(process["steps"], team))
 
 

@@ -134,6 +134,7 @@
 <article class="card" data-spot="{{ item.id }}">
   <p class="aside">{{ item.step }}{% if item.order_line %}: {{ item.order_line }}{% endif %}</p>
   <p class="what">{{ item.text }}</p>
+  {% if item.stopped %}<p>{{ item.stopped }}</p>{% endif %}
   <p>{{ item.why }}</p>
   {% if item.late %}<p>{{ item.late }}</p>{% endif %}
   <div class="do">
@@ -164,6 +165,7 @@
     <li class="step {{ step.look }}" style="--done: {{ step.percent }}%">
       <h3>{{ step.name }}</h3>
       <p>{{ step.count }}</p>
+      {% if step.due_text %}<p class="aside">{{ step.due_text }}</p>{% endif %}
       {% for item in step.people %}
       {% if item.story %}
       <details data-key="order-{{ order.id }}-{{ item.id }}">

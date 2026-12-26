@@ -4,7 +4,7 @@ A follow-up assistant for small factories. It asks the person who answers for ea
 
 Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on 30 Dec 2026, so 29 Dec is the last full day.
 
-**Next, before any new screen: one real voice note on WhatsApp, end to end,** then a real call in the browser. WhatsApp is built but has only met stand-ins so far.
+**Next, before any new screen: one real voice note on WhatsApp, end to end,** then a real call in the browser. WhatsApp is built but has only met stand-ins so far. Sarvam itself has answered for real since 26 Dec, with synthetic voices only.
 
 `ATKA_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
 
@@ -28,6 +28,9 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 - `today.py` holds every rule about orders, promises, follow-ups and headlines. Templates only draw what they are given, so new rules go there with a test.
 - **The AI chases first.** The owner is told when a promise moves to another day, moves twice, lands after the due date, or was never made; after two calls without a clear answer; and at once for danger.
+- **Each step has its own date:** the owner says once how many days before the order is due it must finish (`leads`). Late, promises and reminders use that date.
+- **"It is fine" is checked against the numbers.** Every question starts with the last count and the date (`today.question`). If the step is behind or the count has not moved, we ask for the reason (`today.slipping`). Two answers without one go to the owner.
+- **Problems told late** keep the time the work stopped. People whose step is due by tomorrow, or behind, are asked once a day without waiting for the owner.
 - **Late** is plain arithmetic: the pace so far against the due date. Name the first late step, because the ones after it only wait.
 - **Two counts clash** only if both are equally fresh. An older count is out of date, not wrong.
 - `judge.py` turns a finished call into a status. "Fine" has to be earned, and a hint of danger or a temporary fix is never fine.
@@ -46,6 +49,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - The Twilio sandbox needs no approval. Each person sends "join <two words>" to its shared number, and again after three days. Clear "When a message comes in" in its settings, or Twilio answers too.
 - WhatsApp allows free messages only for 24 hours after someone's last one. We never write first, and the owner sees who has to.
 - Messages from strangers, from people who have not agreed, and from people who stopped are not read. Voice notes are deleted from Twilio once their words are saved.
+- `WHATSAPP_OWNER` gets each thing that needs the owner, once, as soon as it does. At night only danger is sent. The owner must have written to us in the last day.
 - All messages belong to one factory: the account in `WHATSAPP_ACCOUNT`, or the `OWNER_KEY` one.
 - Not confirmed until the first real message: that Twilio lists sandbox messages when asked. If it does not, add a webhook that checks `X-Twilio-Signature`.
 
@@ -56,6 +60,12 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - Permissions for other apps stay in memory, for an hour at most. Never write them to disk or a log.
 - Anything read from an email or a sheet is a suggestion. The owner adds it by hand.
 - Anyone can sign in, so signing in must never be enough to spend money. When calls are built, only accounts named in the environment may place them.
+
+## Hosting
+
+- `render.yaml` runs it on Render with a disk, at a subdomain of Monish's domain. The DNS is at GoDaddy; the main site is on Vercel and stays there.
+- Not Vercel: its functions have no lasting disk, so SQLite data is lost, and nothing would watch WhatsApp. One process only, or everyone is answered twice.
+- The in-app helper idea (agent-native.com) needs React and Node. If we build a helper, use Sarvam chat and our own screens.
 
 ## The look
 
@@ -118,4 +128,7 @@ Compose the spoken summary from a template, so it can only say what the database
 - **Do Not Disturb numbers can fail** with a TRAI NDNC reason. Show `failure_reason`; it is not a no-answer.
 - **The web SDK is `@sarvam/voice-agents-sdk`.** `sarvam-conv-ai-sdk` is its old name. Our proxy needs one route, `GET {baseUrl}orgs/{org}/workspaces/{ws}/apps/{app}/url`; audio then goes straight to Sarvam.
 - **Calls run committed agent versions only.** Commit after each prompt change and update `SARVAM_APP_VERSION`.
+- **Times come back as spoken.** Asked for HH:MM, `sarvam-105b-conversations` wrote "10 o'clock". `clock_time` reads both.
+- **The English can change a number.** 4800 in Hindi came back as 4820 in English, so a count must be in the worker's own words.
+- **Translate with `classic-colloquial`.** `modern-colloquial` gives "answers को read करते हैं".
 - **Prism refuses extra keys.** A question takes `type`, `instructions` and `criteria`; anything else is a 422.

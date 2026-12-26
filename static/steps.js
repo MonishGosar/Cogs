@@ -40,7 +40,7 @@ list.onclick = (event) => {
 form.onsubmit = (event) => { event.preventDefault(); save(false); };
 
 async function save(sure) {
-  const steps = [...list.children].map((row) => ({ name: row.querySelector("input").value, was: row.dataset.was }));
+  const steps = [...list.children].map((row) => ({ name: row.querySelector("input").value, was: row.dataset.was, lead: row.querySelector("[name=lead]").value }));
   let message = "No internet right now. Please try again.";
   problem.hidden = true;
   try {

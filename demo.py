@@ -32,6 +32,7 @@ BUSINESSES = {
         "name": "Jewellery workshop",
         "steps": ["Casting", "Polishing", "Plating", "Stone setting", "Packing"],
         "flow": True,
+        "leads": {"Casting": 3, "Polishing": 2, "Plating": 1, "Stone setting": 1},
         "orders": [
             {"id": 1, "what": "necklaces", "target": 5000, "due": date(2026, 12, 26), "value": 180000, "counts": {
                 "Casting": since(5000), "Polishing": since(4000), "Plating": since(2650),
@@ -45,10 +46,10 @@ BUSINESSES = {
              "status": "fine", "text": "All 5,000 are cast.", "done": 5000},
             {"id": 2, "name": "Kavita", "step": "Polishing", "language": "Marathi", "seconds": 7, "status": "no_answer"},
             {"id": 3, "name": "Ramesh", "step": "Plating", "language": "Hindi", "seconds": 8, "done": 3000,
-             "status": "stuck", "text": "The plating chemical has run out.",
+             "status": "stuck", "text": "The plating chemical has run out.", "since": at(11),
              "promise": {"what": "Plating chemical", "who": "Suresh", "by": at(14)},
              "quote": "350 हुए हैं, केमिकल खत्म हो गया है", "quote_lang": "hi", "quote_en": "350 are done. The chemical has run out.",
-             "told": ["350 are done today. The chemical has run out.", "Suresh is bringing it by 2 pm."]},
+             "told": ["350 are done today. The chemical ran out at 11 am.", "Suresh is bringing it by 2 pm."]},
             {"id": 4, "name": "Farida", "step": "Stone setting", "language": "Hindi", "seconds": 6,
              "status": "fine", "text": "2,900 are set.", "done": 2900},
             {"id": 5, "name": "Imran", "step": "Packing", "language": "Hindi", "seconds": 7, "done": 2700,
@@ -167,7 +168,7 @@ def build(now, business=FIRST, started=None, later=None, sorted_ids=()):
         if item["state"] == "done" and "done" in item:
             before = orders[0]["counts"].get(item["step"]) or {"since": NOW.date()}
             orders[0]["counts"][item["step"]] = {**before, "done": item["done"], "at": item["at"]}
-    return today.build(orders, [*items.values(), *extra], clock, sample=True, steps=shop["steps"], flow=shop["flow"])
+    return today.build(orders, [*items.values(), *extra], clock, sample=True, steps=shop["steps"], flow=shop["flow"], leads=shop.get("leads"))
 
 
 def told(call):

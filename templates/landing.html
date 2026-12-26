@@ -97,6 +97,9 @@
       {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
         ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers are built and waiting for their first real test. Phone calls come next."),
+        ("What if people always say it's fine?", "Then it asks for the number. Each question starts with the last count and the date that step must finish. If the count hasn't moved, or the step is behind its date, " ~ brand ~ " asks what is holding it up. After two answers without a reason, it tells you."),
+        ("What if someone reports a problem hours later?", "They can send a voice note the moment work stops. If they tell us later, " ~ brand ~ " asks when it stopped, and you see that time. It also asks by itself when a step is due by tomorrow or already behind."),
+        ("Does it work for a large company?", "Yes, if the work passes through teams. Each step can be a department, such as purchase, drawing approval or dispatch, with one person who answers and its own date."),
         ("Do I have to add every worker?", "No. Add one person for each step, like the supervisor or the outside workshop. That also keeps calls few and cheap."),
         ("How does it know an order may be late?", "It uses the pace so far. If 3,000 of 5,000 pieces took four days, it works out when the rest will finish and compares that with your due date."),
         ("What if it hears a number wrong?", "It compares each count with the step before. If they can't both be true, it asks both people again. You can also correct any count yourself."),

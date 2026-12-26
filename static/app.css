@@ -37,7 +37,7 @@ b, dt { font-weight: 600; }
 .topline a:not(.button) { display: inline-flex; align-items: center; min-height: 3rem; color: var(--ink); font-weight: 500; text-decoration: none; }
 .topline a:not(.button):hover, .topline [aria-current] { text-decoration: underline !important; text-underline-offset: .375rem; text-decoration-thickness: 2px; }
 .app { flex-wrap: wrap; gap: 0 1rem; }
-.app .links { display: flex; order: 1; flex-basis: 100%; justify-content: space-between; gap: .5rem; overflow-x: auto; }
+.app .links { display: flex; order: 1; flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; }
 .app .links a { font-size: .9375rem; }
 .app .end { display: flex; align-items: center; gap: 1rem; margin-left: auto; white-space: nowrap; }
 .tag { padding: .125rem .625rem; border-radius: 99px; background: rgb(255 255 255 / .7); font-size: .875rem; }

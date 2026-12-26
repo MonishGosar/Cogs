@@ -306,3 +306,104 @@ def test_the_owner_can_mark_a_real_problem_as_sorted(shop, owner):
     assert not shop.screen()["needs"]
     owner.post(f"/api/calls/{answer}/sorted", json={"value": False})
     assert shop.screen()["needs"]
+
+
+# --- "Everything is fine" is checked against the numbers ---
+
+VAGUE = {"specific": 0.1}
+OWNER = "+919876500000"
+
+
+def test_theek_hai_is_answered_with_the_facts(shop):
+    db.set_count(1, "Plating", "1000")
+    shop.writes(RAMESH, "theek hai, line chal raha hai", VAGUE)
+    reply = shop.replies(RAMESH)[-1]
+    assert "the last count at Plating is 1,000" in reply and "How many are done at Plating" in reply
+    assert not shop.screen()["needs"]
+    shop.writes(RAMESH, "haan sab theek hai", VAGUE)
+    assert shop.screen()["needs"][0]["why"] == "Asked Ramesh twice, and there is still no clear answer."
+
+
+def test_a_good_word_about_a_late_step_is_asked_why(shop):
+    db.save_process([{"name": "Polishing"}, {"name": "Plating", "was": "Plating", "lead": 4}, {"name": "Packing"}], True)
+    shop.writes(RAMESH, "3000 done, all fine", {}, {"done": 3000, "counted": "total"})
+    assert shop.count() == 3000
+    assert "Plating was due yesterday. What is the reason for the delay, and by when will it finish?" in shop.replies(RAMESH)[-1]
+    [chase] = shop.screen()["following"]
+    assert "No reason given for the delay." in chase["title"]
+
+
+def test_the_reason_becomes_a_promise_we_check(shop):
+    db.save_process([{"name": "Polishing"}, {"name": "Plating", "was": "Plating", "lead": 3}, {"name": "Packing"}], True)
+    shop.writes(RAMESH, "100 done, it will finish by 6 today", {}, {"done": 100, "counted": "total", "day": "today", "time": "18:00"})
+    [chase] = shop.screen()["following"]
+    assert (chase["title"], chase["next"]) == ("Finishing Plating", "Checking at 6:15 pm")
+
+
+def test_a_count_that_has_not_moved_is_asked_about(shop):
+    shop.writes(RAMESH, "1000 done", {}, {"done": 1000, "counted": "total"})
+    shop.now += timedelta(days=1)
+    shop.writes(RAMESH, "still 1000, all fine", {}, {"done": 1000, "counted": "total"})
+    assert "The count is still 1,000, the same as before today. What is the reason for the delay" in shop.replies(RAMESH)[-1]
+
+
+def test_a_step_on_time_is_simply_thanked(shop):
+    shop.writes(RAMESH, "4500 done", {}, {"done": 4500, "counted": "total"})
+    assert "holding it up" not in shop.replies(RAMESH)[-1] and not shop.screen()["following"]
+
+
+# --- Problems told late, or not at all ---
+
+def test_a_problem_told_hours_later_keeps_the_time_it_began(shop):
+    shop.writes(RAMESH, "no chemical since 9", STUCK, {"problem": "no chemical", "since": "09:00"})
+    assert shop.screen()["needs"][0]["stopped"] == "Stopped since 9 am."
+    assert "When did it stop?" not in shop.replies(RAMESH)[-1]
+    shop.writes(RAMESH, "Suresh tomorrow", {}, {"who": "Suresh", "day": "tomorrow"})
+    assert db.answers()[-1]["since"].hour == 9
+
+
+def test_we_ask_when_it_stopped_if_nobody_said(shop):
+    shop.writes(RAMESH, "no chemical", STUCK, {"problem": "no chemical"})
+    assert shop.replies(RAMESH)[-1].endswith("Who will fix this, and by when? When did it stop?")
+
+
+def test_people_are_reminded_the_day_before_their_step_is_due(shop):
+    shop.writes(RAMESH, "4500 done", {}, {"done": 4500, "counted": "total"})
+    shop.now = datetime(2026, 12, 29, 9, 30, tzinfo=IST)
+    before = len(shop.replies(RAMESH))
+    shop.look()
+    assert len(shop.replies(RAMESH)) == before  # due on Thursday, so not yet
+    db.save_process([{"name": "Polishing"}, {"name": "Plating", "was": "Plating", "lead": 1}, {"name": "Packing"}], True)
+    shop.look()
+    shop.look()
+    [reminder] = shop.replies(RAMESH)[before:]
+    assert "the last count at Plating is 4,500. Plating must finish tomorrow." in reminder
+
+
+def test_asking_again_does_not_hide_an_open_problem(shop):
+    shop.writes(RAMESH, "no chemical", STUCK, {"problem": "no chemical"})
+    whatsapp.ask_everyone(shop.client, shop.now)
+    assert [n["text"] for n in shop.screen()["needs"]] == ["No chemical."]
+
+
+# --- The owner hears at once ---
+
+def test_the_owner_gets_one_message_as_soon_as_something_needs_them(shop, monkeypatch):
+    monkeypatch.setenv("WHATSAPP_OWNER", "98765 00000")
+    shop.writes(RAMESH, "no chemical since 9", STUCK, {"problem": "no chemical", "since": "09:00"})
+    assert not shop.replies(OWNER)  # WhatsApp does not let us write first
+    shop.writes(OWNER, "Hello")
+    hello, told = shop.replies(OWNER)
+    assert told == "Plating: No chemical. Stopped since 9 am. Nobody has said when this will be fixed. Call Ramesh: +919876543211"
+    shop.later(minutes=5)
+    assert len(shop.replies(OWNER)) == 2
+
+
+def test_the_owner_is_woken_only_for_danger(shop, monkeypatch):
+    monkeypatch.setenv("WHATSAPP_OWNER", OWNER)
+    shop.now = datetime(2026, 12, 28, 21, 0, tzinfo=IST)
+    shop.writes(OWNER, "Hello")
+    shop.writes(RAMESH, "no chemical", STUCK, {"problem": "no chemical"})
+    assert len(shop.replies(OWNER)) == 1
+    shop.writes(KAVITA, "someone is hurt", {"urgent": 0.9}, {"problem": "someone is hurt"})
+    assert len(shop.replies(OWNER)) == 2 and "Someone is hurt." in shop.replies(OWNER)[-1]

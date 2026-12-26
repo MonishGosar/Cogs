@@ -149,6 +149,36 @@ def test_teams_side_by_side_are_never_compared():
     assert view(orders=[order(Cutting=(500, MON, NOW), Packing=(700, MON, NOW))], flow=False)["orders"][0]["clash"] is None
 
 
+# --- Each step has its own date ---
+
+def dated(*items, lead=2, **counts):
+    return today.build([order(**counts)], list(items), NOW, sample=True, steps=STEPS, flow=True, leads={"Cutting": lead})
+
+
+def test_a_step_is_late_by_its_own_date_before_the_order_is():
+    # The order is due on Saturday. Cutting must finish two days earlier, which is today.
+    [o] = dated(Cutting=(800, MON, NOW))["orders"]
+    assert o["late"] == "At this pace, Cutting finishes tomorrow. It is due today." and o["line"][0]["due_text"] == "Due today"
+    assert dated(lead=3)["orders"][0]["late"] == "Cutting was due yesterday."
+    assert dated(lead=3, Cutting=(1000, MON, NOW))["orders"][0]["late"] is None
+
+
+def test_a_promise_after_the_steps_own_date_reaches_the_owner():
+    late = item("stuck", step="Cutting", promise={"what": "Blade", "who": "Ravi", "by": at(12, day=25)})
+    assert dated(late)["needs"][0]["why"] == "Ravi says tomorrow, 12 pm, which is after Cutting is due."
+
+
+def test_the_question_starts_with_the_facts():
+    asked = today.question("Cutting", order(Cutting=(600, MON, NOW)), {"Cutting": 1}, NOW)
+    assert asked.startswith("1,000 shirts: the last count at Cutting is 600. Cutting must finish tomorrow. How many are done at Cutting")
+    assert "there is no count from Packing yet" in today.question("Packing", order(), {}, NOW)
+
+
+def test_the_owner_sees_when_the_work_stopped():
+    assert view(stuck(by=None), orders=[order()])["needs"][0]["stopped"] == ""
+    assert view({**stuck(by=None), "since": at(9)})["needs"][0]["stopped"] == "Stopped since 9 am."
+
+
 # --- Headlines never claim too much ---
 
 def test_a_calm_headline_only_when_everyone_was_reached_and_nothing_is_late():

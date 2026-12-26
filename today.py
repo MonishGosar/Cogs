@@ -97,7 +97,7 @@ def next_call(item):
     return call_time(item["at"] + ASK_AGAIN)
 
 
-def why_owner(item, order, now):
+def why_owner(item, order, now, leads=None):
     """Why the owner has to step in, in one sentence. None while the AI can still chase it."""
     if item["look"] == "urgent":
         return "This can't wait."
@@ -110,8 +110,9 @@ def why_owner(item, order, now):
             return f"{who} said {when(was, now)}, and now says {when(by, now)}."
         if promise.get("moved", 0) >= 2:
             return f"{who} has changed the time twice. It is now {when(by, now)}."
-        if order and by.date() > order["due"]:
-            return f"{who} says {when(by, now)}, which is after the order is due."
+        if order and by.date() > step_due(order, item["step"], leads):
+            early = step_due(order, item["step"], leads) < order["due"]
+            return f"{who} says {when(by, now)}, which is after {item['step'] if early else 'the order'} is due."
         if item.get("asked", 0) >= MOST_TRIES and now >= next_call(item):
             return f"Asked {who} twice, and there is still no answer."
         if not item.get("asked") and now >= next_call(item) + ASK_AGAIN:
@@ -146,7 +147,45 @@ def finish_day(done, target, since, at):
     return at.date() + timedelta(days=ceil((target - done) * days / done))
 
 
-def order_view(order, items, steps, flow, now):
+def step_due(order, step, leads):
+    """The day this step must finish: some days before the order is due."""
+    return order["due"] - timedelta(days=(leads or {}).get(step, 0))
+
+
+def behind(step, done, order, due, ends, today):
+    """Why one step is behind its date, in plain arithmetic. None if it looks fine."""
+    if done >= order["target"]:
+        return None
+    if due < today:
+        return f"{step} was due {on(due, today)}."
+    if ends and ends > due:
+        return f"At this pace, {step} finishes {on(ends, today)}. {'It' if due < order['due'] else 'The order'} is due {on(due, today)}."
+    return None
+
+
+def slipping(order, step, leads, now):
+    """What does not fit with "all is fine" at this step. None if the numbers agree with it."""
+    at_step, today = order["counts"].get(step) or {"done": 0}, now.date()
+    done = at_step["done"]
+    ends = finish_day(done, order["target"], at_step.get("since"), at_step.get("at"))
+    due = step_due(order, step, leads)
+    same = 0 < done < order["target"] and at_step["at"].date() == today and at_step["since"] < today and at_step.get("base") == done
+    if same and due >= today:
+        return f"The count is still {count(done)}, the same as before today."
+    return behind(step, done, order, due, ends, today)
+
+
+def question(step, order, leads, now):
+    """What we ask. It starts with the last count and the date, so "it is fine" does not answer it."""
+    ask = f"How many are done at {step or 'your work'}, in total? Is anything stopping the work? Who will fix it, and by when?"
+    if not order:
+        return ask
+    done, due, today = (order["counts"].get(step) or {"done": 0})["done"], step_due(order, step, leads), now.date()
+    last = f"the last count at {step} is {count(done)}" if done else f"there is no count from {step} yet"
+    return f"{count(order['target'])} {order['what']}: {last}. {step} {'was due' if due < today else 'must finish'} {on(due, today)}. {ask}"
+
+
+def order_view(order, items, steps, flow, now, leads=None):
     today, target = now.date(), order["target"]
     line = []
     for name in steps:
@@ -159,25 +198,28 @@ def order_view(order, items, steps, flow, now):
             "percent": min(100, round(100 * done / target)),
             "look": "stopped" if stopped else "complete" if done >= target else "moving" if done else "ahead",
             "ends": finish_day(done, target, at_step.get("since"), at_step.get("at")), "at": at_step.get("at"),
+            "due": step_due(order, name, leads), "due_text": f"Due {day(step_due(order, name, leads), today)}" if leads else "",
         })
+    late_step, late_text = late(order, line, today)
     return {
         "id": order["id"], "title": f"{count(target)} {order['what']}", "due": f"due {day(order['due'], today)}",
         "value": rupees(order["value"]) if order.get("value") else "",
-        "line": line, "late": late(order, line, today), "clash": clash(line) if flow else None,
+        "line": line, "late": late_text, "late_step": late_step, "clash": clash(line) if flow else None,
         "stopped": " and ".join(", ".join(step["name"] for step in line if step["look"] == "stopped").rsplit(", ", 1)),
         "finished": f"{line[-1]['count']} done at {line[-1]['name']}" if flow and line else "",
     }
 
 
 def late(order, line, today):
-    """Why this order may miss its date, in plain arithmetic the owner can check. None if it looks fine."""
+    """The step that makes this order late, and why, in arithmetic the owner can check. Both None if it looks fine."""
     unfinished = line and line[-1]["done"] < order["target"]
     if unfinished and order["due"] < today:
-        return f"This order was due {on(order['due'], today)}."
+        return None, f"This order was due {on(order['due'], today)}."
     for step in line:  # the first late step is the cause; the ones after it only wait
-        if step["ends"] and step["ends"] > order["due"]:
-            return f"At this pace, {step['name']} finishes {on(step['ends'], today)}. The order is due {on(order['due'], today)}."
-    return None
+        why = behind(step["name"], step["done"], order, step["due"], step["ends"], today)
+        if why:
+            return step["name"], why
+    return None, None
 
 
 def clash(line):
@@ -197,16 +239,17 @@ def look(item):
     return "sorted" if item.get("sorted") else item["status"] if item.get("status") in ANSWERS else "unclear"
 
 
-def build(orders, items, now, sample, steps=(), flow=True):
+def build(orders, items, now, sample, steps=(), flow=True, leads=None):
     """Everything the Today and Orders screens show.
 
     orders: dicts with id, what, target, due, value and counts (step name to done, since, at).
-    items: one per person asked, with id, name, step, order, state, status, text, at, tries, promise, story.
+    items: one per person asked, with id, name, step, order, state, status, text, at, tries, promise, since, story.
+    leads: step name to how many days before the order is due it must finish.
     state is waiting, none, queued, calling, processing or done. status counts only once state is done.
     """
     items = [{**item, "look": look(item)} for item in items]
     by_id = {order["id"]: order for order in orders}
-    cards = [order_view(order, items, steps, flow, now) for order in orders]
+    cards = [order_view(order, items, steps, flow, now, leads) for order in orders]
     card_of = {card["id"]: card for card in cards}
 
     phones = {item["name"]: item.get("phone") for item in items}
@@ -214,15 +257,16 @@ def build(orders, items, now, sample, steps=(), flow=True):
     view = {"needs": [], "following": [], "live": [], "well": [], "idle": []}
     for item in items:
         order, card = by_id.get(item.get("order")), card_of.get(item.get("order"))
-        reason = why_owner(item, order, now)
+        reason = why_owner(item, order, now, leads)
         if item["look"] in LIVE:
             view["live"].append(item)
         elif item["look"] in ("none", "waiting"):
             view["idle"].append(item)
         elif reason:
-            late_here = card and card["late"] and f" {item['step']} " in card["late"]
+            late_here = card and card["late_step"] and card["late_step"] == item["step"]
             promised = (item.get("promise") or {}).get("who") or item["name"]  # whoever holds the answer
             view["needs"].append({**item, "why": reason, "order_line": order_line(card), "late": card["late"] if late_here else None,
+                                  "stopped": f"Stopped since {when(item['since'], now)}." if item.get("since") else "",
                                   "call": promised, "phone": phones.get(promised)})
         elif item["look"] in ("stuck", "unclear", "no_answer", "failed", "asked"):
             view["following"].append({**item, **follow_up(item, now), "next_at": next_call(item)})
@@ -303,7 +347,7 @@ def headline(view):
 def summary(view):
     """Today in a few plain sentences, for a message or a page."""
     lines = [" ".join(view["headline"])]
-    lines += [f"Needs you: {item['text']} {item['why']}" for item in view["needs"]]
+    lines += [" ".join(filter(None, ["Needs you:", item["text"], item["stopped"], item["why"]])) for item in view["needs"]]
     lines += [f"Being followed up: {item['title']} {item['text']} {item['next']}." for item in view["following"]]
     for order in view["orders"]:
         done = ", ".join(f"{step['name']} {step['count']}" for step in order["line"])

@@ -108,7 +108,7 @@ def test_delete(owner):
 def test_steps_come_from_the_list_when_none_are_set_up(owner):
     add(owner, {"step": "Cutting"}, {"name": "Bina", "phone": "9876543211", "step": "packing"},
         {"name": "Chitra", "phone": "9876543212", "step": "PACKING"}, {"name": "Dev", "phone": "9876543213", "step": ""})
-    assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": False}  # nobody said the order is right
+    assert db.get_process() == {"steps": ["Cutting", "packing"], "flow": False, "leads": {}}  # nobody said the order is right
     assert team()["Chitra"]["step"] == "packing" and team()["Dev"]["step"] == ""
     page = owner.get("/team").text
     assert page.index("<h2>Cutting") < page.index("<h2>packing") < page.index("<h2>No step yet")
@@ -118,7 +118,7 @@ def test_reorder_and_rename_keep_people(owner):
     steps(owner, "Cutting", "Packing")
     add(owner)
     assert steps(owner, ("Packing", "Boxing"), ("Cutting", "Cutting"), flow=False).status_code == 200
-    assert db.get_process() == {"steps": ["Boxing", "Cutting"], "flow": False}
+    assert db.get_process() == {"steps": ["Boxing", "Cutting"], "flow": False, "leads": {}}
     assert team()["Asha"]["step"] == "Boxing"
     steps(owner, ("Boxing", "Cutting"), ("Cutting", "Boxing"))  # swap the names
     assert team()["Asha"]["step"] == "Cutting"
@@ -232,3 +232,24 @@ def test_owner_is_told_calls_are_not_ready(owner):
     add(owner)
     answer = owner.post("/api/rounds")
     assert answer.status_code == 503 and "aren't set up yet" in answer.json()["message"]
+
+
+# --- Dates for each step ---
+
+def test_each_step_keeps_its_own_date(owner):
+    owner.put("/api/steps", json={"steps": [{"name": "Purchase", "lead": "10"}, {"name": "Dispatch", "lead": ""}], "flow": True})
+    assert db.get_process()["leads"] == {"Purchase": 10}
+    owner.put("/api/steps", json={"steps": [{"name": "Buying", "was": "Purchase", "lead": "7"}, {"name": "Dispatch", "was": "Dispatch"}], "flow": True})
+    assert db.get_process()["leads"] == {"Buying": 7}
+    assert owner.put("/api/steps", json={"steps": [{"name": "Buying", "lead": "soon"}], "flow": True}).json()["message"] == "Write the days as a number, up to 365."
+
+
+def test_a_factory_made_before_step_dates_still_opens(owner, tmp_path):
+    import sqlite3
+    old = tmp_path / "old.db"
+    with sqlite3.connect(old) as con:
+        con.execute("CREATE TABLE steps (id INTEGER PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL)")
+        con.execute("INSERT INTO steps (name, position) VALUES ('Rolling', 1)")
+    con.close()
+    db.FILE.set(old)
+    assert db.get_process() == {"steps": ["Rolling"], "flow": False, "leads": {}}

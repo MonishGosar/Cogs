@@ -13,7 +13,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS steps (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    position INTEGER NOT NULL
+    position INTEGER NOT NULL,
+    lead INTEGER NOT NULL DEFAULT 0  -- how many days before the order is due this step must finish
 );
 CREATE TABLE IF NOT EXISTS workers (
     id INTEGER PRIMARY KEY,
@@ -54,12 +55,18 @@ CREATE TABLE IF NOT EXISTS answers (
     english TEXT NOT NULL DEFAULT '',
     what TEXT, who TEXT, by TEXT, was TEXT, moved INTEGER NOT NULL DEFAULT 0,  -- the promise
     asked INTEGER NOT NULL DEFAULT 0, asked_at TEXT,  -- follow-ups we sent about it
-    sorted_at TEXT
+    sorted_at TEXT,
+    since TEXT                 -- when the work stopped, if they said so
 );
 CREATE TABLE IF NOT EXISTS handled (outside_id TEXT PRIMARY KEY);  -- messages we have finished with
 CREATE TABLE IF NOT EXISTS stopped (phone TEXT PRIMARY KEY, at TEXT NOT NULL);  -- outlives the person's row
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
+
+
+# Columns added later. Files made before that get them the next time they are opened.
+ready = set()  # files whose tables are known to be up to date
+ADDED = (("steps", "lead", "INTEGER NOT NULL DEFAULT 0"), ("answers", "since", "TEXT"))
 
 
 class Invalid(ValueError):
@@ -72,12 +79,20 @@ class Unsure(Invalid):
 
 @contextmanager
 def connect():
-    FILE.get().parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(FILE.get())
+    file = FILE.get()
+    new = file not in ready or not file.exists()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(file)
     con.row_factory = sqlite3.Row
     try:
         con.execute("PRAGMA foreign_keys = ON")
-        con.executescript(SCHEMA)
+        if new:
+            con.executescript(SCHEMA)
+            for table, column, kind in ADDED:
+                if column not in [row["name"] for row in con.execute(f"PRAGMA table_info({table})")]:
+                    con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            con.commit()
+            ready.add(file)
         with con:
             yield con
     finally:
@@ -203,14 +218,15 @@ def delete_person(person_id):
 
 def get_process():
     with connect() as con:
-        steps = [row["name"] for row in con.execute("SELECT name FROM steps ORDER BY position")]
+        rows = con.execute("SELECT name, lead FROM steps ORDER BY position").fetchall()
         flow = con.execute("SELECT value FROM settings WHERE key = 'flow'").fetchone()
     # Until the owner has said so, never claim that one step holds up the next.
-    return {"steps": steps, "flow": bool(flow) and flow["value"] == "yes"}
+    return {"steps": [row["name"] for row in rows], "flow": bool(flow) and flow["value"] == "yes",
+            "leads": {row["name"]: row["lead"] for row in rows if row["lead"]}}
 
 
 def save_process(steps, flow, sure=False):
-    """steps: dicts with name and was, the name it had before. Renaming keeps its people and counts.
+    """steps: dicts with name, was (the name it had before) and lead. Renaming keeps its people and counts.
 
     sure: the owner has seen what removing a step would undo.
     """
@@ -221,15 +237,16 @@ def save_process(steps, flow, sure=False):
         raise Invalid("Give every step a name, or remove the empty one.")
     if len({name.casefold() for name in names}) < len(names):
         raise Invalid("Two steps have the same name.")
+    leads = [whole(step.get("lead") or 0, "Write the days as a number, up to 365.", 365) for step in steps]
     with connect() as con:
         ids = {row["name"].casefold(): row["id"] for row in con.execute("SELECT id, name FROM steps")}
         same = [ids.pop(tidy(step.get("was")).casefold(), None) for step in steps]
-        for position, (known, name) in enumerate(zip(same, names), 1):
+        for position, (known, name, lead) in enumerate(zip(same, names, leads), 1):
             known = known or ids.pop(name.casefold(), None)
             if known:
-                con.execute("UPDATE steps SET name = ?, position = ? WHERE id = ?", (name, position, known))
+                con.execute("UPDATE steps SET name = ?, position = ?, lead = ? WHERE id = ?", (name, position, lead, known))
             else:
-                con.execute("INSERT INTO steps (name, position) VALUES (?, ?)", (name, position))
+                con.execute("INSERT INTO steps (name, position, lead) VALUES (?, ?, ?)", (name, position, lead))
         lost = [f"{name} has {what}" for old in ids.values() for name, what in con.execute(
             "SELECT steps.name, CASE WHEN people = 1 THEN '1 person' WHEN people THEN people || ' people' ELSE 'counts' END FROM steps,"
             " (SELECT count(*) AS people FROM workers WHERE step_id = ?1), (SELECT count(*) AS counts FROM counts WHERE step_id = ?1)"
@@ -299,6 +316,15 @@ def delete_order(order_id):
 
 # --- What people told us --------------------------------------------------
 
+def setting(key, value=None):
+    """Reads one setting, or saves it when a value is given."""
+    with connect() as con:
+        if value is not None:
+            con.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
+        row = con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row and row["value"]
+
+
 def person_with(phone):
     return next((p for p in list_people() if p["phone"] == phone), None)
 
@@ -318,16 +344,16 @@ def handled(outside_id):
         con.execute("INSERT OR IGNORE INTO handled VALUES (?)", (outside_id,))
 
 
-def add_answer(person_id, status, text, outside_id=None, order_id=None, words="", english="", promise=None, asked=0):
+def add_answer(person_id, status, text, outside_id=None, order_id=None, words="", english="", promise=None, asked=0, since=None):
     """Saves one answer. False if this message was already saved."""
     promise = promise or {}
     by, was = (moment.isoformat(timespec="minutes") if moment else None for moment in (promise.get("by"), promise.get("was")))
     with connect() as con:
         return con.execute(
-            "INSERT OR IGNORE INTO answers (person_id, order_id, at, outside_id, status, text, words, english, what, who, by, was, moved, asked, asked_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO answers (person_id, order_id, at, outside_id, status, text, words, english, what, who, by, was, moved, asked, asked_at, since)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (person_id, order_id, now(), outside_id, status, text, words, english, promise.get("what"), promise.get("who"), by, was,
-             promise.get("moved", 0), asked, now() if asked else None)).rowcount == 1
+             promise.get("moved", 0), asked, now() if asked else None, since and since.isoformat(timespec="minutes"))).rowcount == 1
 
 
 def answers():
@@ -336,7 +362,7 @@ def answers():
         rows = [dict(row) for row in con.execute("SELECT * FROM answers ORDER BY at, id")]
     moment = lambda text: datetime.fromisoformat(text) if text else None
     for row in rows:
-        row.update(at=moment(row["at"]), asked_at=moment(row["asked_at"]))
+        row.update(at=moment(row["at"]), asked_at=moment(row["asked_at"]), since=moment(row["since"]))
         row["promise"] = {"what": row["what"], "who": row["who"], "by": moment(row["by"]), "was": moment(row["was"]), "moved": row["moved"]} if row["who"] else None
     return rows
 
@@ -367,6 +393,9 @@ def items(moment):
             continue
         mine = [a for a in said if a["person_id"] == person["id"]]
         last = next((a for a in reversed(mine) if a["at"].date() == moment.date() or (a["status"] in ("urgent", "stuck") and not a["sorted_at"])), None)
+        if last and last["status"] == "asked":  # asking again must not hide a problem that is still open
+            heard = [a for a in mine if a["status"] != "asked"][-1:]
+            last = next((a for a in heard if a["status"] in ("urgent", "stuck") and not a["sorted_at"]), last)
         if not last:
             out.append({**person, "state": "none" if person["consent_at"] else "waiting"})
             continue
@@ -376,7 +405,7 @@ def items(moment):
                 and (a["person_id"] == person["id"] or (holder and holder == names.get(a["person_id"])))]
         out.append({**person, "id": last["id"], "person_id": person["id"], "order": last["order_id"], "state": "done", "status": last["status"],
                     "text": last["text"], "at": last["at"], "promise": last["promise"], "sorted": bool(last["sorted_at"]),
-                    "asked": last["asked"], "asked_at": last["asked_at"], "tries": sum(a["status"] == "unclear" and a["at"].date() == moment.date() for a in mine),
+                    "since": last["since"], "asked": last["asked"], "asked_at": last["asked_at"], "tries": sum(a["status"] == "unclear" and a["at"].date() == moment.date() for a in mine),
                     "quote": last["words"], "quote_lang": "", "quote_en": last["english"] if last["english"] != last["words"] else "",
                     "story": [(a["at"], a["text"]) for a in told]})
     return out

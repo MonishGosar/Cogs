@@ -11,7 +11,8 @@
     <li class="row">
       <span><b>WhatsApp</b> <span class="said">Your team answers with a voice note or a text.</span></span>
       <span class="aside">{{ "On" if chat else "Not set up for this factory yet" }}</span>
-      {% if chat %}<span class="said">{{ parts.joining(chat) }}</span>{% endif %}
+      {% if chat %}<span class="said">{{ parts.joining(chat) }}
+        <p>{% if chat.owner %}To hear at once when something needs you, send the same message from your own number. WhatsApp lets us write to you for a day after your last message, so send one each morning.{% else %}To hear at once when something needs you, add your number as WHATSAPP_OWNER on the server.{% endif %}</p></span>{% endif %}
     </li>
     {% for name, app in apps.items() %}
     <li class="row">

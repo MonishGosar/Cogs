@@ -1,0 +1,42 @@
+# Runs the app on Render, with a disk for each owner's data. Vercel would lose that data and could not watch WhatsApp.
+# Set up: dashboard.render.com, New, Blueprint, pick this repository, fill in the values it asks for.
+services:
+  - type: web
+    name: atka
+    runtime: python
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # One process only: it watches WhatsApp, and a second one would answer everyone twice.
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /
+    domains:
+      - atka.monish.co.in
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: PUBLIC_URL
+        value: https://atka.monish.co.in
+      - key: ATKA_DATA
+        value: /var/data
+      - key: ATKA_DB
+        value: /var/data/atka.db
+      - key: OWNER_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: WHATSAPP_JOIN
+        sync: false
+      - key: WHATSAPP_OWNER
+        sync: false
