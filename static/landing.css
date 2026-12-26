@@ -1,49 +1,65 @@
-/* The public page. Colours, type and buttons come from app.css, the thread from work.css. */
-.landing h1 { min-height: 0; padding-top: 0; font-size: clamp(2.125rem, 5vw, 3.25rem); }
-#how > h2, #screens > h2, #questions > h2 { margin-bottom: 1.5rem; font: 400 1.875rem/1.2 var(--display); }
-h3 { margin-block: 1.25rem .25rem; font: 600 1.125rem/1.4 var(--words); }
-.landing main > section { padding-block: 2.5rem; }
+/* The public page. Colours, type and buttons come from app.css, the order line from work.css. */
+.landing h1 { min-height: 0; padding: 0; font-size: clamp(2.375rem, 5.2vw, 3.5rem); line-height: 1.08; }
+.landing h2 { margin-bottom: .75rem; font: 400 clamp(1.75rem, 3.4vw, 2.25rem)/1.15 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.landing .screen h2 { margin: 0; font: 600 1.25rem/1.5 var(--words); letter-spacing: 0; }  /* the headline font's "1" reads as an "l" */
+.landing h3 { margin-bottom: .375rem; font: 600 1.125rem/1.4 var(--words); }
+.landing .step h3 { margin: 0; font-size: 1.0625rem; }
+.landing main > section { padding-block: 3rem; }
+.lead { max-width: 36rem; font-size: 1.125rem; text-wrap: pretty; }
+.landing main .lead { color: var(--muted); }
 
-.intro { max-width: 44rem; padding-block: 2.5rem .5rem; }
-.lead { max-width: 36rem; margin-block: 1rem 1.5rem; font-size: 1.125rem; }
-.intro .button { max-width: 12rem; margin-bottom: .75rem; }
+/* The call beside the promise: press play and hear what it does. */
+.hero { display: grid; gap: 2rem; padding-block: 2rem 1rem; }
+.intro { display: grid; gap: 1.25rem; align-content: center; justify-items: start; }
+.starts { display: flex; flex-wrap: wrap; gap: .75rem; }
+.starts .button, .last .button { width: auto; min-width: 11rem; }
+.heard { padding: 1rem 1.25rem 1.25rem; border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 24px 48px -32px rgb(44 62 99 / .45); }
+.heard header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.heard header span { display: block; color: var(--muted); }
+.heard .button { width: auto; min-width: 8.5rem; }
+.heard ol { display: grid; gap: .875rem; padding-top: 1rem; }
+.heard li { display: grid; grid-template-columns: 3.75rem 1fr; gap: 0 .75rem; transition: opacity var(--settle); }
+.heard li b { grid-row: span 2; color: var(--muted); font-weight: 500; }
+.heard li.ours b { color: var(--link); }
+.heard [lang] { font-size: 1.0625rem; line-height: 1.5; }
+.heard small { color: var(--muted); font-size: .9375rem; }
+.heard.on li:not(.now) { opacity: .4; }
+.true { padding-bottom: .5rem; font-size: .9375rem; }
 
 /* Pictures of the real screens. */
-.tabs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: 1rem; }
 .tabs > input { position: absolute; width: 1px !important; height: 1px !important; opacity: 0; }
 .tabs > label { display: inline-flex; align-items: center; min-height: 3rem; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; }
 .tabs > input:checked + label { border-color: var(--ink); color: var(--ink); }
 .tabs > input:focus-visible + label { outline: 3px solid var(--link); outline-offset: 2px; }
 .screen { order: 1; display: none; flex-basis: 100%; min-width: 0; margin-top: 1rem; padding: 1.5rem 1.25rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 .tabs > input:checked + label + .screen { display: block; }
-.screen .h1 { margin-bottom: 1.25rem; font-size: 1.75rem; }
 
-.how { display: grid; gap: 2.5rem; }
-.shot { padding: 1.25rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
-.shot .work { margin: 0; }
-.shot .step { padding-bottom: .75rem; }
-.shot .step:last-child { padding-bottom: 0; }
-.shot .step::before { top: .875rem; }
-.shot .step::after { top: 1.875rem; bottom: -.875rem; }
-.box { display: block; padding: .5rem .875rem; border: 1px solid var(--line); border-radius: 8px; }
-.call { display: grid; gap: .625rem; }
-.call dt { color: var(--muted); font-size: .9375rem; font-weight: 400; }
-.call dd { margin: 0; font-size: .9375rem; color: var(--muted); }
-.call [lang] { display: block; color: var(--ink); font-size: 1.0625rem; }
-.shot .card { padding: 0; border: 0; }
-.shot .button { margin-top: 1rem; }
+.how { display: grid; margin-top: 1rem; }
+.how > li { display: grid; gap: 1rem; padding-block: 1.75rem; border-top: 1px solid var(--line); }
+.shot { padding: 1rem 1.25rem; border-radius: 12px; background: var(--steel); }
+.shot .what { margin: 0; }
+.shot .rows, .shot .rows > li + li { border-color: var(--thread); }
+.shot .rows { border-block: 0; }
+.shot .chase:first-child { padding-top: 0; }
+.shot .chase:last-child { padding-bottom: 0; }
 
-.questions { max-width: 44rem; }
+.split { display: grid; gap: 1.5rem; margin-top: 1rem; }
+.split > div { padding-top: 1rem; border-top: 2px solid var(--link); }
+.split > div + div { border-color: var(--thread); }
+.split li { padding-block: .5rem; }
+.questions { max-width: 48rem; }
 .questions details { border-top: 1px solid var(--line); }
 .questions summary { font-weight: 500; }
-.questions p { padding-bottom: 1rem; color: var(--muted); }
+.questions p { max-width: 42rem; padding-bottom: 1rem; }
+.last { display: grid; justify-items: start; gap: .75rem; }
+.last h2 { margin: 0; }
+.doors a { display: inline-block; padding-block: .625rem; }
 
-@media (max-width: 30rem) { .topline .far { display: none !important; } }
+@media (max-width: 40rem) { .landing .far { display: none !important; } }
 @media (min-width: 56rem) {
-  .landing main > section { padding-block: 3.5rem; }
-  .landing .tabs { padding-top: 1.5rem !important; }
-  .intro { padding-block: 3rem .5rem; }
-  .screen { padding: 2rem; }
-  .how { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
-  .shot { display: grid; align-content: center; height: 17rem; }
+  .landing main > section { padding-block: 4rem; }
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; padding-block: 3rem 1.5rem; }
+  .how > li { grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
+  .split { grid-template-columns: 1fr 1fr; gap: 4rem; }
 }

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | {{ brand }}{% endblock %}
+{% block body %}
+<header class="wide plain">
+  <nav class="topline"><a class="name" href="/">{{ brand }}</a></nav>
+  <h1>{{ title }}</h1>
+</header>
+<main class="wide read">
+{% if page == "privacy" %}
+  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. This page says what it saves, who else handles it, and how to have it removed. Last changed on 26 December 2026.</p>
+  <h2>If you sign in</h2>
+  <p>Google tells us your name, your email address and an account number. We save them so that you can come back to your factory. We never see your Google password.</p>
+  <p>We save what you add: your steps, orders, and your team’s names, phone numbers and languages. Each account has its own database, so no other account can see it.</p>
+  <h2>If you answer {{ brand }}</h2>
+  <p>We save your words as text, in your language and in English, with the count, the problem and the date you gave. Your owner sees them. {{ brand }} doesn’t keep attendance, location or scores.</p>
+  <ul>
+    <li>Voice notes on WhatsApp are deleted from Twilio once your words are saved.</li>
+    <li>In a browser test call, {{ brand }} doesn’t save the recording.</li>
+    <li>Phone calls are recorded by Sarvam’s calling service. The call says so at the start.</li>
+  </ul>
+  <p>Say or write “stop” and we won’t contact you again. We keep your phone number for that one purpose, even if the owner deletes you.</p>
+  <h2>Who else handles it</h2>
+  <p>Sarvam turns speech into text, translates it and reads its meaning. Twilio carries WhatsApp messages. Google signs you in. We don’t sell your data or use it for advertising.</p>
+  <h2>If you connect another app</h2>
+  <p>Google Drive, Gmail, Outlook and Notion are optional. {{ brand }} reads them only when you press the button. Text from your recent order emails goes to Sarvam to find the orders, and only the ones you add are saved. The permission stays in memory for an hour at most.</p>
+  <p>{{ brand }}’s use of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+  <h2>Having it removed</h2>
+  <p>An owner can delete a person, an order or a test at any time. {% if contact %}To delete a whole account, write to <a href="mailto:{{ contact }}">{{ contact }}</a>.{% endif %}</p>
+{% else %}
+  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. It is free to try. Last changed on 26 December 2026.</p>
+  <h2>What you agree to</h2>
+  <ul>
+    <li>Add only people who have agreed to talk to an AI by phone or WhatsApp.</li>
+    <li>Respect it when someone asks not to be contacted.</li>
+    <li>Don’t use {{ brand }} to threaten, spy on or sell to people.</li>
+  </ul>
+  <h2>What {{ brand }} can’t promise</h2>
+  <p>It can mishear a number or misread an answer. Check anything that matters before you act on it. It can also stop working without notice, so keep your own record of your orders.</p>
+  <p>{{ brand }} is not an emergency service. If someone is hurt or in danger, call 112.</p>
+  {% if contact %}<h2>Questions</h2>
+  <p>Write to <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>{% endif %}
+{% endif %}
+</main>
+{% endblock %}

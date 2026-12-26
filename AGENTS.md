@@ -20,7 +20,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - `uvicorn app:app --reload`, then open http://localhost:8000. If a change to a `.py` file does not show, restart it.
 - `/` explains the product. `/dashboard` is where everything stands, and where signing in and the demo lead. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps, `/tests` is test calls.
 - Until someone signs in, every screen shows a made-up factory. The first one is a blow moulding plant (`demo.FIRST`); `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
-- `.env.example` lists every setting. Without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
+- `.env.example` lists every setting. On your own computer, press "Use it on this computer" on `/sign-in`; no account or key is needed. It works only from this computer, never through a tunnel, and never when `PUBLIC_URL` is set (`is_here`). Online without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
 - `python listen.py` runs real voice notes from `recordings/` through Sarvam and prints what the owner would see. It needs only `SARVAM_API_KEY`.
 - `pytest` before every commit.
 
@@ -71,6 +71,8 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 - `signin.py`: Google sign-in, sessions, and one database file per account in `data/`. `db.FILE` is set for each request by `account()`. Reading the database without it is an error on purpose.
 - `connectors.py`: Google Drive (people from a Sheet), Gmail and Outlook (find orders), Notion (save today's summary). Each asks for the smallest permission that does its one job.
+- Google lets anyone sign in with name and email even while its app is in testing. Publishing it needs `/privacy` and `/terms`, so keep both true when what we save changes. `CONTACT_EMAIL` shows on them.
+- The Google button follows Google's branding rules (white, #747775 border, the four-colour G). Don't restyle it.
 - Permissions for other apps stay in memory, for an hour at most. Never write them to disk or a log.
 - Anything read from an email or a sheet is a suggestion. The owner adds it by hand.
 - Anyone can sign in, so signing in must never be enough to spend money. When calls are built, only accounts named in the environment may place them.
@@ -85,7 +87,10 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 - Quiet. Pale steel by default, a soft warm tint at the top when someone is stuck, and the one dark button. No strong gradients.
 - The headline font is for page headlines only. Step names and everything else use Figtree.
-- The dashboard holds four counts, the first thing that needs the owner, the next checks and the orders. No scores, percentages or trends. A new owner sees only the setup list.
+- The dashboard holds four counts in one strip, the first thing that needs the owner, the next checks and the orders. No scores, percentages or trends. A new owner sees only the setup list.
+- The landing page opens with one example call that can be played (`static/call/`, voices by Sarvam). It must always say it is an example. If its words change, make the sound files again.
+- Rounded cards are only for things to act on. Facts and lists use lines, not boxes.
+- The menu has two groups: the three screens for every day, then the ones for setting up.
 - If a screen needs a second look to understand, take something away.
 
 ## Any kind of factory

@@ -8,88 +8,102 @@
 <meta property="og:description" content="{{ about }}">
 <link rel="stylesheet" href="/static/landing.css">
 {% endblock %}
-{% set order = samples[first].orders | first %}
 {% set need = samples[first].needs | first %}
+{# The example call. Each line has its own sound file, so the line being spoken can be marked. #}
+{% set call = (
+  (brand, "नमस्ते रफ़ीक जी। मैं आपकी फ़ैक्टरी की AI असिस्टेंट बोल रही हूँ। ब्लो मोल्डिंग में अब तक कुल कितने कैन बने?", "Hello Rafiq. I'm your factory's AI assistant. How many cans are made at blow moulding so far?"),
+  ("Rafiq", "5,200 बने हैं। लेकिन 10 बजे से मोल्ड 2 का पानी बंद है।", "5,200 are made. But the water to Mould 2 has been off since 10."),
+  (brand, "इसे कौन ठीक करेगा, और कब तक?", "Who will fix it, and by when?"),
+  ("Rafiq", "प्रकाश करेगा। 2 बजे तक हो जाएगा।", "Prakash will. It'll be done by 2."),
+  (brand, "ठीक है। मैं प्रकाश जी से भी पूछ लेती हूँ।", "All right. I'll ask Prakash too."),
+) %}
 
 {% block body %}
 <header class="sky" style="--heat: 0">
   <div class="wide">
-    <nav class="topline">
+    <nav class="topline" aria-label="Main">
       <a class="name" href="/">{{ brand }}</a>
-      <a href="#how">How it works</a>
+      <a class="far" href="#how">How it works</a>
       <a class="far" href="#questions">Questions</a>
       <a href="/mine">{{ "My factory" if known else "Sign in" }}</a>
     </nav>
-    <div class="intro">
-      <h1>{{ brand }} does your process coordinator's job.</h1>
-      <p class="lead">It asks each department how far the order is, in their own language. It notes who promised what and by when, checks at that time, and tells the manager when a date slips. You step in only when it can't settle something.</p>
-      {% if known %}<a class="button" href="/mine">Open my factory</a>
-      <a class="quiet" href="/sample/{{ first }}">Try the demo</a>
-      {% else %}<a class="button" href="/sample/{{ first }}">Try the demo</a>{% endif %}
-      <p class="aside">The demo factory is made up. Phone calls aren't live yet.</p>
+    <div class="hero">
+      <div class="intro">
+        <h1>{{ brand }} does your process coordinator’s job.</h1>
+        <p class="lead">It asks every department how the order is going, in their own language. It writes down who promised what, and checks on time. You hear only about what it can’t settle.</p>
+        <div class="starts">
+          {% if known %}<a class="button" href="/mine">Open my factory</a> <a class="button line" href="/sample/{{ first }}">Try the demo</a>
+          {% else %}<a class="button" href="/sample/{{ first }}">Try the demo</a> <a class="button line" href="/sign-in">Set up my factory</a>{% endif %}
+        </div>
+      </div>
+      <section class="heard" id="heard" aria-label="An example call">
+        <header><p><b>Rafiq</b> <span>Blow moulding</span></p>
+          <button class="button line" type="button" id="play">Play the call</button></header>
+        <ol>
+          {% for who, words, english in call %}
+          <li class="{{ 'ours' if who == brand }}"><b>{{ who }}</b><p lang="hi">{{ words }}</p><small>{{ english }}</small></li>
+          {% endfor %}
+        </ol>
+      </section>
     </div>
+    <p class="aside true">This is an example. Sarvam made both voices, and the factory is made up. Phone calls to real people aren’t live yet.</p>
   </div>
 </header>
 
 <main>
   {# The real Orders screen, drawn from the same parts as the app. inert keeps it from being clicked or read twice. #}
-  <section class="wide tabs" aria-label="The Orders screen in two factories">
-    {% for key, shop in businesses.items() %}
-    <input type="radio" name="factory" id="pick-{{ key }}"{% if loop.first %} checked{% endif %}><label for="pick-{{ key }}">{{ shop.name }}</label>
-    <div class="screen" inert>{{ parts.orders_view(samples[key]) }}</div>
-    {% endfor %}
+  <section class="wide">
+    <h2>One line shows where every order is</h2>
+    <p class="lead">Each answer updates the count. A step turns orange when work has stopped, and {{ brand }} says which date it puts at risk.</p>
+    <div class="tabs">
+      {% for key, shop in businesses.items() %}
+      <input type="radio" name="factory" id="pick-{{ key }}"{% if loop.first %} checked{% endif %}><label for="pick-{{ key }}">{{ shop.name }}</label>
+      <div class="screen" inert>{{ parts.orders_view(samples[key], most=1) }}</div>
+      {% endfor %}
+    </div>
   </section>
 
   <section class="wide" id="how">
     <h2>How it works</h2>
     <ol class="how">
       <li>
-        <div class="shot" inert>
-          <dl class="call">
-            <div><dt>{{ brand }}</dt><dd><span lang="hi">अब तक कुल कितने कैन बने?</span> How many cans are made so far?</dd></div>
-            <div><dt>Rafiq, Blow moulding</dt><dd><span lang="hi">5,200 बने हैं, मोल्ड 2 का पानी बंद है।</span> 5,200 are made. The water to Mould 2 has stopped.</dd></div>
-            <div><dt>{{ brand }}</dt><dd><span lang="hi">इसे कौन ठीक करेगा, और कब तक?</span> Who will fix it, and by when?</dd></div>
-          </dl>
+        <div>
+          <h3>1. It asks with the facts in hand</h3>
+          <p>Every question starts with the last count and the date. So “it’s fine” isn’t enough: if the count hasn’t moved, {{ brand }} asks why.</p>
         </div>
-        <h3>1. It asks each step</h3>
-        <p>One person answers for each step. {{ brand }} asks how much is done, what is in the way, and who will fix it by when.</p>
+        <div class="shot"><p class="what">10,000 five-litre cans: the last count at Blow moulding is 4,700. It must finish on Saturday. How many are made?</p></div>
       </li>
       <li>
+        <div>
+          <h3>2. It checks every promise</h3>
+          <p>Someone says 1 pm, so it checks at 1:15 pm. If nobody answers, it tries again. The second time, it’s firmer.</p>
+        </div>
         <div class="shot" inert>
           <ul class="rows">{% for item in samples[first].following %}<li class="chase"><b>{{ item.title }}</b> <span>{{ item.text }}</span> <span class="next">{{ item.next }}</span></li>{% endfor %}</ul>
         </div>
-        <h3>2. It checks every promise</h3>
-        <p>If someone says 1 pm, it checks at 1:15 pm. If they don't answer, it calls again.</p>
       </li>
       <li>
-        <div class="shot" inert>
-          <article class="card">
-            <p class="what">{{ need.text }}</p>
-            <p>{{ need.why }}</p>
-            <span class="button">Call {{ need.call }}</span>
-          </article>
+        <div>
+          <h3>3. It tells the right person</h3>
+          <p>When a date slips, the manager hears first. You hear if it’s still open two hours later. Danger reaches you at once.</p>
         </div>
-        <h3>3. It tells you what needs you</h3>
-        <p>You hear about it when a promise slips to another day, when nobody will own a problem, or when it's dangerous. If the person has a manager, the manager hears first.</p>
+        <div class="shot" inert>
+          <p class="what">{{ need.text }}</p>
+          <p>{{ need.why }}</p>
+          <p class="more-facts">{{ need.stopped }} {{ need.dates }}</p>
+        </div>
       </li>
     </ol>
   </section>
 
-  <section class="wide" id="screens">
-    <h2>What you can open in the demo</h2>
-    <ul class="rows">
-      {% for key, text in (
-        ("dashboard", "Where everything stands: what needs you, the next checks, and every order."),
-        ("today", "What needs you now, and what " ~ brand ~ " is following up."),
-        ("orders", "How far each order is, step by step."),
-        ("team", "Who answers for each step, and in which language."),
-        ("steps", "The stages your work goes through."),
-        ("apps", "WhatsApp, Google Drive, Gmail, Outlook and Notion."),
-        ("tests", "The cases a friend can act out, to check that " ~ brand ~ " understands a real voice."),
-      ) %}
-      <li class="row"><a href="/sample/{{ first }}?view={{ key }}"><b>{{ screens[key] }}</b></a> <span class="said">{{ text }}</span></li>
-      {% endfor %}
-    </ul>
+  <section class="wide">
+    <h2>What it takes over, and what it doesn’t</h2>
+    <div class="split">
+      <div><h3>{{ brand }} does this</h3>
+        <ul><li>Asks each department for the count</li><li>Writes down who promised what, and by when</li><li>Reminds people before a date</li><li>Reports a delay, with the reason</li></ul></div>
+      <div><h3>Your people still do this</h3>
+        <ul><li>Go to the machine</li><li>Check the quality</li><li>Settle an argument</li><li>Decide what to do</li></ul></div>
+    </div>
   </section>
 
   <section class="wide" id="questions">
@@ -98,21 +112,27 @@
       {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
         ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers and phone calls are built, but both are still waiting for their first real test. Until then, people can talk to it in the browser."),
-        ("Does it replace my process coordinator?", "It takes over the daily follow-up: asking each department, noting dates, reminding people, checking promises and reporting delays. It can't walk to a machine, check quality or settle an argument, so those stay with your supervisors. If you do the follow-up yourself today, it takes that off you."),
-        ("What if people always say it's fine?", "Then it asks for the number. Each question starts with the last count and the date that step must finish. If the count hasn't moved, or the step is behind its date, " ~ brand ~ " asks what is holding it up. After two answers without a reason, it tells you."),
+        ("What if people always say it’s fine?", "Then it asks for the number. Each question starts with the last count and the date that step must finish. If the count hasn’t moved, or the step is behind its date, " ~ brand ~ " asks what is holding it up. After two answers without a reason, it tells you."),
         ("What if someone reports a problem hours later?", "They can send a voice note the moment work stops. If they tell us later, " ~ brand ~ " asks when it stopped, and you see that time. It also asks by itself when a step is due by tomorrow or already behind."),
-        ("Does it work for a large company?", "Yes, if the work passes through teams. Each step can be a department, such as purchase, drawing approval or dispatch, with one person who answers and its own date."),
-        ("Do I have to add every worker?", "No. Add one person for each step, like the supervisor or the outside workshop. That also keeps calls few and cheap."),
-        ("How does it know an order may be late?", "It uses the pace so far. If 5,200 of 10,000 cans took four days, it works out when the rest will finish and compares that with your due date."),
-        ("What if it hears a number wrong?", "It compares each count with the step before. If they can't both be true, it asks both people again. You can also correct any count yourself."),
-        ("Who gets a call, and when?", "Only people who have agreed, between 9 am and 8 pm. Anyone can ask it to stop. Night shifts aren't covered yet."),
+        ("What if it hears a number wrong?", "It compares each count with the step before. If they can’t both be true, it asks both people again. You can also correct any count yourself."),
+        ("Who gets a call, and when?", "Only people who have agreed, between 9 am and 8 pm. Anyone can ask it to stop. Night shifts aren’t covered yet."),
         ("Does it track my workers?", "No. It asks about the order. It keeps no attendance, location or scores."),
         ("Do my people need a new app?", "No. They answer a phone call, or send a voice note or a text on WhatsApp."),
-        ("What does it cost?", "A 45-second call costs about ₹4 at Sarvam's December 2026 rates. Five people called twice a day is about ₹1,000 a month, plus ₹59 for the phone number."),
+        ("How many people do I add?", "One for each step, such as the supervisor or the outside workshop. In a larger company a step can be a whole department, like purchase or dispatch."),
+        ("What does it cost?", "A 45-second call costs about ₹4 at Sarvam’s December 2026 rates. Five people called twice a day is about ₹1,000 a month, plus ₹59 for the phone number."),
       ) %}
       <details><summary>{{ question }}</summary><p>{{ answer }}</p></details>
       {% endfor %}
     </div>
   </section>
+
+  <section class="wide last">
+    <h2>See it with a full day’s work</h2>
+    <p class="lead">The demo is a blow moulding plant at 12:30 pm on a Thursday. Press “Call everyone” and watch the answers come in.</p>
+    <a class="button" href="/sample/{{ first }}">Try the demo</a>
+    <p class="doors">Or open one screen:
+      {% for key, title in screens.items() %}<a href="/sample/{{ first }}?view={{ key }}">{{ title }}</a>{{ ", " if not loop.last else "." }}{% endfor %}</p>
+  </section>
 </main>
 {% endblock %}
+{% block script %}<script src="/static/landing.js"></script>{% endblock %}

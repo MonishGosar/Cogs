@@ -5,6 +5,7 @@ Until someone signs in, every page shows a made-up factory, and nothing can be s
 import hashlib
 import hmac
 import os
+import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -110,6 +111,17 @@ def owner_only(request):
     return found
 
 
+HERE = ("localhost", "127.0.0.1")
+THIS_RUN = secrets.token_hex(32)  # opens the factory on this computer without a key, until the app restarts
+
+
+def is_here(request):
+    """True only for a browser on the computer the app runs on. Never true online or through a tunnel."""
+    passed_on = any(name in request.headers for name in ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"))
+    return (not os.environ.get("PUBLIC_URL") and not passed_on and request.url.hostname in HERE
+            and bool(request.client) and request.client.host in ("127.0.0.1", "::1"))
+
+
 def key_token():
     key = os.environ.get("OWNER_KEY", "")
     return hashlib.sha256(key.encode()).hexdigest() if key else None
@@ -117,8 +129,8 @@ def key_token():
 
 def key_holder(request):
     """The private link: a way in for one owner when Google sign-in is not set up."""
-    token = key_token()
-    if token and hmac.compare_digest(request.cookies.get("owner", "").encode(), token.encode()):
+    held = request.cookies.get("owner", "").encode()
+    if any(hmac.compare_digest(held, token.encode()) for token in (key_token(), THIS_RUN if is_here(request) else None) if token):
         return {"id": "owner", "email": "", "name": "", "file": Path(os.environ.get("ATKA_DB", "atka.db"))}
 
 
@@ -145,8 +157,29 @@ def leave_sample(request: Request):
 
 @app.get("/sign-in")
 def sign_in_page(request: Request):
-    return page(request, "sign-in", "signin", ready=signin.ready("google"), problem="",
-                here=request.url.hostname in ("localhost", "127.0.0.1"))
+    return sign_in(request)
+
+
+def sign_in(request, problem=""):
+    return page(request, "sign-in", "signin", ready=signin.ready("google"), problem=problem, here=is_here(request), back=f"{home(request)}/auth/callback/google")
+
+
+@app.post("/sign-in/here")
+def use_here(request: Request):
+    """Opens the factory on this computer. Other sites can't press this for you: guard() refuses their requests."""
+    if not is_here(request):
+        raise HTTPException(404)
+    response = RedirectResponse("/dashboard", status_code=303)
+    remember(response, request, "owner", THIS_RUN, days=30)
+    response.delete_cookie("business")
+    return response
+
+
+@app.get("/privacy")
+@app.get("/terms")
+def plain_page(request: Request):
+    name = request.url.path[1:]
+    return page(request, name, "plain", title={"privacy": "What we save", "terms": "Terms of use"}[name], contact=os.environ.get("CONTACT_EMAIL", ""))
 
 
 def home(request):
@@ -321,7 +354,7 @@ def tests_page(request: Request):
     client = sarvam.connect() if me and os.environ.get("SARVAM_API_KEY") and not sarvam.missing() else None
     tests = trial.results(me["file"], client) if me else []
     return page(request, "tests", tests=tests, cases=trial.CASES, allowed=bool(me), missing=sarvam.missing(), home=home(request),
-                here=request.url.hostname in ("localhost", "127.0.0.1"), running=any(t["state"] in ("calling", "processing", "talking") for t in tests))
+                here=request.url.hostname in HERE, running=any(t["state"] in ("calling", "processing", "talking") for t in tests))
 
 
 @app.get("/talk/{token}")
@@ -550,7 +583,7 @@ def show_refused(request: Request, error: signin.Refused):
     """On a page the person sees the message with a way forward. A script gets it as data."""
     if request.url.path.startswith("/api/"):
         return JSONResponse({"message": str(error)}, 409)
-    response = page(request, "sign-in", "signin", ready=signin.ready("google"), problem=str(error))
+    response = sign_in(request, str(error))
     response.status_code = 400
     return response
 

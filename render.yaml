@@ -28,6 +28,9 @@ services:
         sync: false
       - key: SARVAM_API_KEY
         sync: false
+      # Shown on the privacy page and the terms. Google asks for both pages before an app is published.
+      - key: CONTACT_EMAIL
+        sync: false
       # Test calls. CALL_ACCOUNTS names who may make them. The SARVAM_ ones are needed only to ring real phones.
       - key: CALL_ACCOUNTS
         sync: false

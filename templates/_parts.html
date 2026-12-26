@@ -4,8 +4,9 @@
 <nav class="topline app" aria-label="Main">
   <a class="name" href="/">{{ brand }}</a>
   <div class="links">
-    {% for key, title in screens.items() %}<a href="/{{ key }}"{% if page == key %} aria-current="page"{% endif %}>{{ title }}</a>
-    {% endfor %}
+    {# The three you open every day, then the ones for setting up. #}
+    {% for group in ((screens.items() | list)[:3], (screens.items() | list)[3:]) %}<span>{% for key, title in group %}<a href="/{{ key }}"{% if page == key %} aria-current="page"{% endif %}>{{ title }}</a>
+    {% endfor %}</span>{% endfor %}
   </div>
   <div class="end">
     {% if sample or time %}<span class="{{ 'tag' if sample }}">{% if sample %}Sample{{ ", " if time }}{% endif %}<span class="time">{{ time }}</span></span>{% endif %}
@@ -97,6 +98,7 @@
 {# --- Today: what needs the owner, what the AI is chasing, and everything else folded away --- #}
 
 {% macro today_view(view) %}
+<div class="first">
 {% if view.needs %}
 <section class="group">
   <h2 class="sun">Needs you</h2>
@@ -111,6 +113,9 @@
   </ul>
 </section>
 {% endif %}
+{% if not view.needs and not view.live %}<p class="calm">{{ brand }} tells you here as soon as something needs you.</p>{% endif %}
+</div>
+<div class="then">
 {% if view.following %}
 <section class="group">
   <h2>Being followed up</h2>
@@ -134,6 +139,7 @@
   {% endif %}
   {% endfor %}
 </div>
+</div>
 {% endmacro %}
 
 
@@ -142,10 +148,8 @@
 <article class="card" data-spot="{{ item.id }}">
   <p class="aside">{{ item.step }}{% if item.order_line %}: {{ item.order_line }}{% endif %}</p>
   <p class="what">{{ item.text }}</p>
-  {% if item.stopped %}<p>{{ item.stopped }}</p>{% endif %}
   <p>{{ item.why }}</p>
-  {% if item.dates %}<p>{{ item.dates }}</p>{% endif %}
-  {% if item.late %}<p>{{ item.late }}</p>{% endif %}
+  {% if item.stopped or item.dates or item.late %}<p class="more-facts">{{ [item.stopped, item.dates, item.late] | select | join(" ") }}</p>{% endif %}
   <div class="do">
     {% if item.phone %}<a class="button{{ '' if first else ' line' }}" href="tel:{{ item.phone }}">Call {{ item.call }}</a>
     {% else %}<button class="button{{ '' if first else ' line' }}" type="button" data-do="call">Call {{ item.call }}</button>{% endif %}
@@ -172,8 +176,8 @@
 
 {# --- Orders: the line fills up as work gets done --- #}
 
-{% macro orders_view(view, edit=false) %}
-{% for order in view.orders %}
+{% macro orders_view(view, edit=false, most=none) %}
+{% for order in view.orders[:most] %}
 <section class="order">
   <h2>{{ order.title }}</h2>
   <p class="aside">D{{ [order.due[1:], order.value] | select | join(", ") }}</p>
@@ -188,7 +192,7 @@
       {% for item in step.people %}
       {% if item.story %}
       <details data-key="order-{{ order.id }}-{{ item.id }}">
-        <summary>{{ item.name }} <span class="aside">{{ words[item.look] }}</span></summary>
+        <summary><span>{{ item.name }} <span class="aside">{{ words[item.look] }}</span></span></summary>
         {{ story(item) }}
       </details>
       {% else %}<p>{{ item.name }} <span class="aside">{{ words[item.look] }}</span></p>{% endif %}

@@ -164,7 +164,7 @@ def test_saying_no_at_google_is_fine(world):
 
 
 def test_without_keys_the_page_says_so(visitor):
-    assert "isn&#39;t set up" in visitor.get("/sign-in").text or "isn't set up" in visitor.get("/sign-in").text
+    assert "isn’t set up" in visitor.get("/sign-in").text or "isn't set up" in visitor.get("/sign-in").text
     assert visitor.get("/auth/start/google", follow_redirects=False).status_code == 400
 
 
@@ -283,3 +283,45 @@ def test_todays_summary_goes_to_the_page_the_owner_shared(world):
     assert client.post("/api/apps/notion/summary").json() == {"url": "https://www.notion.so/today"}
     sent = json.loads(world.asked[-1].content)
     assert sent["parent"]["page_id"] == "page-1" and world.asked[-1].headers["notion-version"] == connectors.NOTION
+
+
+# --- On this computer, without an account ---
+
+def browser(host="localhost:8000", client="127.0.0.1", **headers):
+    from fastapi.testclient import TestClient
+    from app import app
+    return TestClient(app, base_url=f"http://{host}", client=(client, 5000), headers=headers, follow_redirects=False)
+
+
+def test_on_your_own_computer_no_account_is_needed(visitor, monkeypatch):
+    monkeypatch.delenv("OWNER_KEY")
+    me = browser()
+    page = me.get("/sign-in").text
+    assert "Use it on this computer" in page and "http://localhost:8000/auth/callback/google" in page
+    assert me.post("/sign-in/here").headers["location"] == "/dashboard"
+    assert me.post("/api/orders", json={"what": "cans", "target": "10", "due": "2027-01-10"}).status_code == 200
+    me.post("/sign-out")
+    assert me.post("/api/orders", json={"what": "cans", "target": "10", "due": "2027-01-10"}).status_code == 403
+
+
+@pytest.mark.parametrize("who", [{"host": "atka.example"}, {"client": "192.168.1.9"}, {"X-Forwarded-For": "1.2.3.4"}, {"Forwarded": "for=1.2.3.4"}, {"X-Real-IP": "1.2.3.4"}])
+def test_nobody_else_gets_in_that_way(visitor, who):
+    stranger = browser(**who)
+    assert "Use it on this computer" not in stranger.get("/sign-in").text and stranger.post("/sign-in/here").status_code == 404
+    me = browser()
+    me.post("/sign-in/here")
+    stranger.cookies.set("owner", me.cookies["owner"])  # even with a copied cookie
+    assert stranger.post("/api/orders", json={"what": "cans", "target": "10", "due": "2027-01-10"}).status_code == 403
+
+
+def test_it_is_off_online_and_for_other_sites(visitor, monkeypatch):
+    assert browser(Origin="https://evil.example").post("/sign-in/here").status_code == 403
+    monkeypatch.setenv("PUBLIC_URL", "https://atka.example")
+    assert browser().post("/sign-in/here").status_code == 404
+
+
+def test_the_pages_google_asks_for(visitor, monkeypatch):
+    assert "Limited Use" in visitor.get("/privacy").text and "call 112" in visitor.get("/terms").text
+    monkeypatch.setenv("CONTACT_EMAIL", "hello@example.com")
+    assert all("mailto:hello@example.com" in visitor.get(page).text for page in ("/privacy", "/terms"))
+    assert 'href="/privacy"' in visitor.get("/").text

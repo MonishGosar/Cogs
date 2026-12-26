@@ -23,7 +23,8 @@
 .complete::before, .stopped::before { background: var(--fill); }
 .down .step:last-child::after { display: none; }
 
-.step summary { justify-content: flex-start; gap: .5rem; min-height: 3rem; }
+.step summary { justify-content: flex-start; gap: .5rem; min-height: 3rem; line-height: 1.35; }
+.step summary .aside { display: block; font-size: .9375rem; }
 .story { display: grid; gap: .5rem; padding-bottom: .75rem; }
 .story li { display: grid; grid-template-columns: 5rem 1fr; gap: .75rem; }
 .story b { font-weight: 500; color: var(--muted); }

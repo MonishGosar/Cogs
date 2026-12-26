@@ -3,18 +3,42 @@
 {% block title %}Sign in | {{ brand }}{% endblock %}
 {% block body %}
 <header class="wide plain">
-  <nav class="topline"><a class="name" href="/">{{ brand }}</a></nav>
-  <h1>{{ parts.lines(["Sign in to set up your factory."]) }}</h1>
+  <nav class="topline"><a class="name" href="/">{{ brand }}</a> <a href="/sample/{{ first }}">Try the demo</a></nav>
 </header>
-<main class="wide signin">
-  {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
-  {% if ready %}
-  <a class="button" href="/auth/start/google">Continue with Google</a>
-  <p class="aside">We ask Google only for your name and email address. Your factory's data is kept apart from everyone else's.</p>
-  {% else %}
-  <p>Google sign-in isn't set up on this server yet.</p>
-  {% if here %}<p>Is this your own computer? Set OWNER_KEY in the .env file, restart the app, and open {{ request.base_url }}owner/ followed by that key.</p>{% endif %}
-  {% endif %}
-  <p><a href="/sample/{{ first }}">Open the demo without signing in</a></p>
+<main class="wide door">
+  <div class="signin">
+    <h1>Set up your factory</h1>
+    {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+    {% if ready %}
+    {# Google's own rules set this button's colours, spacing and mark. #}
+    <a class="google" href="/auth/start/google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google</a>
+    <p class="aside">New here? The same button makes your account. Google tells us your name and email address, and nothing else.</p>
+    {% elif not here %}<p>Signing in with Google isn’t set up on this server yet.</p>{% endif %}
+    {% if here %}
+    <form method="post" action="/sign-in/here"><button class="button{{ ' line' if ready }}" type="submit">Use it on this computer</button></form>
+    <p class="aside">{{ brand }} is running on your own computer, so you can start without an account. Your factory is saved here only.</p>
+    {% endif %}
+    <p class="aside">By going on you agree to the <a href="/terms">terms</a>. Here is <a href="/privacy">what we save</a>.</p>
+  </div>
+  <section class="after">
+    {% if here and not ready %}
+    <h2>To turn on Google sign-in</h2>
+    <ol class="steps-to">
+      <li>Open <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google’s Clients page</a>. Make a project if it asks for one.</li>
+      <li>Choose Create client, then Web application.</li>
+      <li>Under Authorized redirect URIs, add exactly this: <code>{{ back }}</code></li>
+      <li>Copy the client ID and secret into <b>.env</b> as GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Google shows the secret only once.</li>
+      <li>Restart {{ brand }} and reload this page.</li>
+    </ol>
+    {% else %}
+    <h2>What comes next</h2>
+    <ol class="steps-to">
+      <li>List the steps your work goes through.</li>
+      <li>Add one person for each step.</li>
+      <li>Add your first order and its date.</li>
+    </ol>
+    <p class="aside">Nobody is contacted until you say they have agreed.</p>
+    {% endif %}
+  </section>
 </main>
 {% endblock %}
