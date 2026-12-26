@@ -23,6 +23,8 @@ WORDS = {
 CHECK_AFTER = timedelta(minutes=15)  # after a promised time
 ASK_AGAIN = timedelta(minutes=45)    # after no answer, or an unclear one
 OPENS, CLOSES = 9, 20                # calls go out only between these hours
+MANAGER_HAS = timedelta(hours=2)      # to sort it out before the owner hears
+DECIDED = timedelta(hours=2)          # after the owner decides, before we check on it
 MOST_TRIES = 2                       # calls to one person in a round, before the owner hears about it
 
 
@@ -92,6 +94,8 @@ def next_call(item):
     """When the AI calls about this again."""
     if item.get("asked_at"):
         return call_time(item["asked_at"] + ASK_AGAIN)
+    if item.get("decided_at"):
+        return call_time(item["decided_at"] + DECIDED)
     if item["look"] == "stuck":
         return call_time(item["promise"]["by"] + CHECK_AFTER)
     return call_time(item["at"] + ASK_AGAIN)
@@ -101,6 +105,12 @@ def why_owner(item, order, now, leads=None):
     """Why the owner has to step in, in one sentence. None while the AI can still chase it."""
     if item["look"] == "urgent":
         return "This can't wait."
+    if item.get("decided_at"):
+        if item.get("asked", 0) >= MOST_TRIES and now >= next_call(item):
+            return f"You decided: {item['decision']}. Asked {item['name']} twice, and there is still no answer."
+        if not item.get("asked") and now >= next_call(item) + ASK_AGAIN:
+            return f"You decided: {item['decision']}. We couldn't reach {item['name']} to check."
+        return None
     if item["look"] == "stuck":
         promise = item.get("promise") or {}
         who, by, was = promise.get("who"), promise.get("by"), promise.get("was")
@@ -127,6 +137,8 @@ def why_owner(item, order, now, leads=None):
 def follow_up(item, now):
     """What the AI is chasing, and when it calls next."""
     at = at_time(next_call(item), now)
+    if item.get("decided_at"):
+        return {"title": item["text"], "text": f"You decided: {item['decision']}.", "next": f"Checking {at}"}
     if item["look"] == "stuck":
         promise = item["promise"]
         return {"title": promise["what"], "text": f"{promise['who']} said {when(promise['by'], now)}.", "next": f"Checking {at}"}
@@ -135,6 +147,38 @@ def follow_up(item, now):
     if item["look"] == "asked":
         return {"title": f"Waiting for {item['name']}.", "text": item["step"] or item.get("task", ""), "next": f"Asking again {at}"}
     return {"title": f"{item['name']} didn't answer.", "text": item["step"], "next": f"Calling again {at}"}
+
+
+def with_manager(item, now):
+    """When the owner hears, if a manager was told and still has time. None if it is the owner's now."""
+    if item["look"] == "urgent" or not item.get("told_at"):
+        return None
+    until = call_time(item["told_at"] + MANAGER_HAS)
+    return until if now < until else None
+
+
+def dates_given(promise, now):
+    """Every date given for one promise, in order, with the reason for each change. Empty if it never moved."""
+    dates = (promise or {}).get("dates") or []
+    if len(dates) < 2:
+        return ""
+    return "Dates given: " + ", then ".join(when(d["by"], now) + (f" ({d['why'].rstrip('.')})" if d["why"] else "") for d in dates) + "."
+
+
+def nudge(item, ask, boss):
+    """What we write when we check again. It gets firmer the second time, says who hears next, and never blames."""
+    if item.get("decided_at"):
+        ask = f"The owner has decided: {item['decision'].rstrip('.')}. Is it done? If not, by when?"
+    elif item["look"] == "stuck":
+        ask = f"{sentence(item['promise']['what'])} Is it done? If not, by when?"
+    if item.get("asked"):
+        return f"I am asking a second time, because other people's work is waiting. {ask} Without a clear answer I will tell {boss}."
+    return ask
+
+
+def sentence(text):
+    text = text.strip().rstrip(".")
+    return f"{text[0].upper()}{text[1:]}." if text else ""
 
 
 # --- Orders ---------------------------------------------------------------
@@ -175,9 +219,12 @@ def slipping(order, step, leads, now):
     return behind(step, done, order, due, ends, today)
 
 
-def question(step, order, leads, now):
-    """What we ask. It starts with the last count and the date, so "it is fine" does not answer it."""
-    ask = f"How many are done at {step or 'your work'}, in total? Is anything stopping the work? Who will fix it, and by when?"
+def question(step, order, leads, now, spoken=False):
+    """What we ask. It starts with the last count and the date, so "it is fine" does not answer it.
+
+    spoken: a call asks less at once, because nobody can read it again.
+    """
+    ask = f"How many {order['what'] if order else 'pieces'} are done at {step or 'your work'}, in total? Is anything stopping the work?" + ("" if spoken else " Who will fix it, and by when?")
     if not order:
         return ask
     done, due, today = (order["counts"].get(step) or {"done": 0})["done"], step_due(order, step, leads), now.date()
@@ -258,16 +305,20 @@ def build(orders, items, now, sample, steps=(), flow=True, leads=None):
     for item in items:
         order, card = by_id.get(item.get("order")), card_of.get(item.get("order"))
         reason = why_owner(item, order, now, leads)
+        until = reason and with_manager(item, now)
         if item["look"] in LIVE:
             view["live"].append(item)
         elif item["look"] in ("none", "waiting"):
             view["idle"].append(item)
+        elif until:
+            view["following"].append({**item, "title": item["text"], "text": f"{reason} {item['manager']} was told at {clock(item['told_at'])}.",
+                                      "next": f"You hear {at_time(until, now)} if it is still open", "next_at": until})
         elif reason:
             late_here = card and card["late_step"] and card["late_step"] == item["step"]
             promised = (item.get("promise") or {}).get("who") or item["name"]  # whoever holds the answer
             view["needs"].append({**item, "why": reason, "order_line": order_line(card), "late": card["late"] if late_here else None,
                                   "stopped": f"Stopped since {when(item['since'], now)}." if item.get("since") else "",
-                                  "call": promised, "phone": phones.get(promised)})
+                                  "dates": dates_given(item.get("promise"), now), "call": promised, "phone": phones.get(promised)})
         elif item["look"] in ("stuck", "unclear", "no_answer", "failed", "asked"):
             view["following"].append({**item, **follow_up(item, now), "next_at": next_call(item)})
         else:
@@ -347,7 +398,7 @@ def headline(view):
 def summary(view):
     """Today in a few plain sentences, for a message or a page."""
     lines = [" ".join(view["headline"])]
-    lines += [" ".join(filter(None, ["Needs you:", item["text"], item["stopped"], item["why"]])) for item in view["needs"]]
+    lines += [" ".join(filter(None, ["Needs you:", item["text"], item["stopped"], item["why"], item["dates"]])) for item in view["needs"]]
     lines += [f"Being followed up: {item['title']} {item['text']} {item['next']}." for item in view["following"]]
     for order in view["orders"]:
         done = ", ".join(f"{step['name']} {step['count']}" for step in order["line"])
@@ -367,6 +418,22 @@ def orders_headline(cards):
     if not any(step["done"] for c in cards for step in c["line"]):
         return ["No counts yet."]
     return ["No order looks late."]
+
+
+def chart(people):
+    """Who reports to whom, as people inside people. Empty if nobody has a manager."""
+    if not any(p.get("manager_id") for p in people):
+        return []
+    ids, shown = {p["id"] for p in people}, set()
+
+    def under(manager):
+        rows = [p for p in people if (p.get("manager_id") if p.get("manager_id") in ids else None) == manager and p["id"] not in shown]
+        shown.update(p["id"] for p in rows)
+        return [{**p, "people": under(p["id"])} for p in rows]
+
+    top = under(None)
+    # Two people who report to each other are under nobody. Show them at the top so that nobody disappears.
+    return top + [{**p, "people": []} for p in people if p["id"] not in shown]
 
 
 def by_step(steps, people):

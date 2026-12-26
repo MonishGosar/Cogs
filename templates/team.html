@@ -43,6 +43,15 @@
     <input id="find" type="search" autocomplete="off">
     <a href="/steps">Change the steps</a>
   </div>
+  {% if chart %}
+  <details class="card add">
+    <summary><b>Who reports to whom</b></summary>
+    <p class="aside">When something is stuck, {{ brand }} tells the manager first, if they wrote to it on WhatsApp in the last day. You hear two hours later if it is still open, or at once if it is dangerous.</p>
+    {% macro under(people) %}<ul class="chart">{% for p in people %}<li><b>{{ p.name }}</b> <span class="aside">{{ p.step or p.task }}</span>{% if p.people %}{{ under(p.people) }}{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+    <p><b>You</b></p>
+    {{ under(chart) }}
+  </details>
+  {% endif %}
   <div class="teams">
     {% for step in team if step.people %}
     <section class="group">
@@ -50,9 +59,9 @@
       <ul class="rows">
         {% for p in step.people %}
         <li>
-          <details class="one" data-id="{{ p.id }}" data-person="{{ {'name': p.name, 'phone': p.phone, 'step': p.step, 'task': p.task, 'language': p.language} | tojson | forceescape }}" data-calls="{{ 'stopped' if p.stopped_at else 'yes' if p.consent_at else 'waiting' }}">
+          <details class="one" data-id="{{ p.id }}" data-person="{{ {'name': p.name, 'phone': p.phone, 'step': p.step, 'task': p.task, 'manager': p.manager, 'language': p.language} | tojson | forceescape }}" data-calls="{{ 'stopped' if p.stopped_at else 'yes' if p.consent_at else 'waiting' }}">
             <summary>
-              <span class="who"><b>{{ p.name }}</b> <span>{{ p.task }}</span></span>
+              <span class="who"><b>{{ p.name }}</b> <span>{{ [p.task, "reports to " ~ p.manager if p.manager] | select | join(", ") }}</span></span>
               <span class="aside">{{ "Calls stopped" if p.stopped_at else p.language if p.consent_at else words.waiting }}</span>
             </summary>
           </details>
@@ -64,6 +73,7 @@
   </div>
   {% endif %}
 </main>
+<datalist id="known-people">{% for step in team %}{% for p in step.people %}<option value="{{ p.name }}">{% endfor %}{% endfor %}</datalist>
 <datalist id="known-steps">{% for step in steps %}<option value="{{ step }}">{% endfor %}</datalist>
 
 <template id="row">

@@ -96,7 +96,7 @@ def test_tomorrow_without_a_time_means_by_the_evening():
 
 @pytest.mark.parametrize("form", ["", "not json", "[]", "null", "{}"])
 def test_a_broken_answer_is_empty_not_wrong(form):
-    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "counted": "unknown", "problem": "", "who": "", "by": None, "since": None}
+    assert sarvam.details(stand_in(form=form), [{"speaker": "worker", "text": SAID}], NOW) == {"done": None, "counted": "unknown", "problem": "", "cause": "", "who": "", "by": None, "since": None}
 
 
 def test_a_missing_answer_from_prism_counts_as_no_answer():

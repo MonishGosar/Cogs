@@ -22,7 +22,7 @@ def read(text):
 def test_the_same_person_however_the_list_is_laid_out(text):
     [person] = read(text)
     assert db.to_e164(person.pop("phone")) == "+919876543210"
-    assert person == {"name": "Suresh", "step": "Weaving", "language": "Hindi", "task": "Loom 2"}
+    assert person == {"name": "Suresh", "step": "Weaving", "language": "Hindi", "task": "Loom 2", "manager": ""}
 
 
 def test_a_whatsapp_message():

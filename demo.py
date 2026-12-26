@@ -113,7 +113,7 @@ def people(business=FIRST):
     shop = BUSINESSES[business]
     team = [{"id": c["id"], "name": c["name"], "step": c["step"], "task": "", "language": c["language"]}
             for c in shop["calls"] if "step" in c] + [{**p, "step": ""} for p in shop["others"]]
-    return [{**p, "phone": f"+91 00000 0000{p['id']}", "consent_at": "yes", "stopped_at": None} for p in team]
+    return [{"manager": "", **p, "phone": f"+91 00000 0000{p['id']}", "consent_at": "yes", "stopped_at": None} for p in team]
 
 
 def play(calls, elapsed):

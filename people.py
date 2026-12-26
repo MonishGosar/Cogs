@@ -10,6 +10,7 @@ MOST = 500  # people in one paste
 # Column titles we understand, checked in this order: "Site name" is a step, "Worker name" is a name.
 TITLES = {
     "step": {"step", "team", "department", "dept", "site", "group", "section", "area"},
+    "manager": {"manager", "reports", "boss"},
     "task": {"task", "work", "job", "role"},
     "language": {"language", "lang"},
     "name": {"name", "worker", "employee", "workman"},
@@ -81,6 +82,6 @@ def finish(person, steps):
     same = {word.casefold(): word for word in (*LANGUAGES, *steps)}
     fix = lambda word: same.get(word.casefold(), word)
     return {
-        "name": person.get("name", ""), "phone": person.get("phone", ""), "task": person.get("task", ""),
+        "name": person.get("name", ""), "phone": person.get("phone", ""), "task": person.get("task", ""), "manager": person.get("manager", ""),
         "language": fix(person.get("language") or LANGUAGES[0]), "step": fix(person.get("step", "")),
     }

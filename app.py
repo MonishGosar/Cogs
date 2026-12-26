@@ -25,6 +25,7 @@ import people
 import sarvam
 import signin
 import today
+import trial
 import whatsapp
 from settings import load_env
 
@@ -45,7 +46,7 @@ templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, lan
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
 CANNOT_CALL = "Phone calls and WhatsApp aren't set up yet."
 LARGEST = 1_000_000  # bytes in one request
-SCREENS = {"dashboard": "Dashboard", "today": "Today", "orders": "Orders", "team": "Team", "steps": "Steps", "apps": "Apps"}
+SCREENS = {"dashboard": "Dashboard", "today": "Today", "orders": "Orders", "team": "Team", "steps": "Steps", "apps": "Apps", "tests": "Test calls"}
 templates.env.globals["screens"] = SCREENS
 
 
@@ -84,6 +85,22 @@ def holder(request):
 
 def is_owner(request):
     return account(request) is not None
+
+
+def may_call(request):
+    """Test calls cost money and can ring a phone, so signing in is not enough: the account must be named on the server."""
+    found = account(request)
+    named = {email.strip().casefold() for email in os.environ.get("CALL_ACCOUNTS", "").split(",") if email.strip()}
+    return found if found and (found["id"] == "owner" or found["email"].casefold() in named) else None
+
+
+def caller_only(request):
+    """The folder this owner's tests are in."""
+    owner_only(request)
+    found = may_call(request)
+    if not found:
+        raise HTTPException(403, "This account can't make test calls yet. Its email must be in CALL_ACCOUNTS on the server.")
+    return found["file"]
 
 
 def owner_only(request):
@@ -132,6 +149,11 @@ def sign_in_page(request: Request):
                 here=request.url.hostname in ("localhost", "127.0.0.1"))
 
 
+def home(request):
+    """The address of this app, as others should open it."""
+    return os.environ.get("PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+
+
 @app.get("/auth/start/{what}")
 def start(what: str, request: Request):
     """what: "google" to sign in, or the name of an app to connect."""
@@ -140,8 +162,7 @@ def start(what: str, request: Request):
     if what != "google" and not is_owner(request):
         return RedirectResponse("/sign-in", status_code=303)
     app_ = connectors.APPS.get(what, {"provider": "google", "scope": "openid email profile"})
-    home = os.environ.get("PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
-    where, state = signin.begin(app_["provider"], app_["scope"], what, f"{home}/auth/callback/{app_['provider']}")
+    where, state = signin.begin(app_["provider"], app_["scope"], what, f"{home(request)}/auth/callback/{app_['provider']}")
     response = RedirectResponse(where, status_code=303)
     remember(response, request, "asking", state)
     return response
@@ -282,7 +303,7 @@ def orders_page(request: Request):
 @app.get("/team")
 def team_page(request: Request):
     team, process = setup(request)
-    return page(request, "team", team=today.by_step(process["steps"], team),
+    return page(request, "team", team=today.by_step(process["steps"], team), chart=today.chart(team),
                 size=len(team), steps=process["steps"], apps=links(request), chat=chat(request))
 
 
@@ -291,6 +312,24 @@ def steps_page(request: Request):
     team, process = setup(request)
     return page(request, "steps", flow=process["flow"], leads=process.get("leads") or {},
                 steps=today.by_step(process["steps"], team))
+
+
+@app.get("/tests")
+def tests_page(request: Request):
+    """Real voices, one case at a time."""
+    me = may_call(request)
+    client = sarvam.connect() if me and os.environ.get("SARVAM_API_KEY") and not sarvam.missing() else None
+    tests = trial.results(me["file"], client) if me else []
+    return page(request, "tests", tests=tests, cases=trial.CASES, allowed=bool(me), missing=sarvam.missing(), home=home(request),
+                here=request.url.hostname in ("localhost", "127.0.0.1"), running=any(t["state"] in ("calling", "processing", "talking") for t in tests))
+
+
+@app.get("/talk/{token}")
+def talk_page(token: str, request: Request):
+    """Where a friend answers. The link is the key, so nobody needs to sign in."""
+    if not trial.find(token):
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "talk.html", {"page": "talk", "test": trial.result()})
 
 
 def setup(request):
@@ -346,6 +385,65 @@ def start_round(request: Request):
     forget_round(response)
     remember(response, request, "demo_started", str(time.time()))
     return response
+
+
+@app.post("/api/tests")
+def make_test(request: Request, name: str = Body(max_length=200), language: str = Body(max_length=20), case: str = Body(max_length=20),
+              way: str = Body(max_length=20), phone: str = Body("", max_length=40), agreed: bool = Body(False)):
+    owner = caller_only(request)
+    sarvam.connect()  # says so now if there is no key
+    if way == "phone" and sarvam.missing():
+        raise HTTPException(503, "Ringing a phone isn't set up yet.")
+    token = trial.make(owner, name, language, case, way, phone, agreed)
+    if way == "phone":
+        try:
+            trial.ring()
+        except sarvam.Trouble:
+            trial.delete(owner, token)
+            raise
+    return {"token": token}
+
+
+@app.delete("/api/tests/{token}")
+def delete_test(token: str, request: Request):
+    trial.delete(caller_only(request), token)
+    return {"ok": True}
+
+
+def test_only(token):
+    if not trial.find(token):
+        raise HTTPException(404, "This test is no longer there.")
+
+
+@app.post("/api/talk/{token}/start")
+def start_talk(token: str):
+    test_only(token)
+    return trial.begin(sarvam.connect())
+
+
+@app.post("/api/talk/{token}/answer")
+def answer_talk(token: str, sound: bytes = Body(media_type="application/octet-stream")):
+    test_only(token)
+    return trial.answer(sarvam.connect(), sound)
+
+
+@app.post("/api/talk/{token}/end")
+def end_talk(token: str):
+    test_only(token)
+    trial.hang_up()
+    return {"ok": True}
+
+
+@app.post("/api/calls/{call_id}/decide")
+def decide(call_id: int, request: Request, decision: str = Body(embed=True, max_length=300)):
+    """What the owner wants done. It goes to the person at once if we can write to them."""
+    owner_only(request)
+    decision = db.tidy(decision).rstrip(".")
+    if not decision:
+        raise db.Invalid("Write what you have decided.")
+    name, told = whatsapp.pass_on(call_id, decision, datetime.now(db.IST))
+    db.decide(call_id, decision)
+    return {"message": f"Sent to {name}. We will check on it later." if told else f"Saved. We can't write to {name} right now, so please tell them yourself."}
 
 
 @app.post("/api/calls/{call_id}/sorted")

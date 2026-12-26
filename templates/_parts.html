@@ -18,6 +18,14 @@
 {% macro lines(texts) %}{% for text in texts %}<span>{{ text }}</span> {% endfor %}{% endmacro %}
 
 
+{% macro words_said(test) %}
+<details data-key="talk-{{ test.token }}">
+  <summary>What was said</summary>
+  <ol class="said-so-far">{% for turn in test.talk %}<li><b>{{ test.name if turn.role == "worker" else brand }}</b><span>{{ turn.text }}</span>{% if turn.english != turn.text %}<small>{{ turn.english }}</small>{% endif %}</li>{% endfor %}</ol>
+</details>
+{% endmacro %}
+
+
 {% macro story(item) %}
 <ol class="story">
   {% for when, what in item.story %}<li><b>{{ when }}</b> <span>{{ what }}</span></li>{% endfor %}
@@ -48,7 +56,7 @@
 <div class="pair">
   <section class="group">
     <h2{% if view.needs %} class="sun"{% endif %}>Needs you</h2>
-    {% for item in view.needs[:1] %}{{ need(item, not todo) }}{% else %}<p class="aside">Nothing right now.</p>{% endfor %}
+    {% for item in view.needs[:1] %}{{ need(item, not todo, not view.sample) }}{% else %}<p class="aside">Nothing right now.</p>{% endfor %}
     <p class="more"><a href="/today">{{ "See all " ~ view.needs | length if view.needs | length > 1 else "Open Today" }}</a></p>
   </section>
   <section class="group">
@@ -92,7 +100,7 @@
 {% if view.needs %}
 <section class="group">
   <h2 class="sun">Needs you</h2>
-  {% for item in view.needs %}{{ need(item, loop.first) }}{% endfor %}
+  {% for item in view.needs %}{{ need(item, loop.first, not view.sample) }}{% endfor %}
 </section>
 {% endif %}
 {% if view.live %}
@@ -130,18 +138,29 @@
 
 
 {# One dark button per screen: the first thing that needs the owner. #}
-{% macro need(item, first) %}
+{% macro need(item, first, edit=false) %}
 <article class="card" data-spot="{{ item.id }}">
   <p class="aside">{{ item.step }}{% if item.order_line %}: {{ item.order_line }}{% endif %}</p>
   <p class="what">{{ item.text }}</p>
   {% if item.stopped %}<p>{{ item.stopped }}</p>{% endif %}
   <p>{{ item.why }}</p>
+  {% if item.dates %}<p>{{ item.dates }}</p>{% endif %}
   {% if item.late %}<p>{{ item.late }}</p>{% endif %}
   <div class="do">
     {% if item.phone %}<a class="button{{ '' if first else ' line' }}" href="tel:{{ item.phone }}">Call {{ item.call }}</a>
     {% else %}<button class="button{{ '' if first else ' line' }}" type="button" data-do="call">Call {{ item.call }}</button>{% endif %}
     <button class="quiet" type="button" data-do="sorted" data-id="{{ item.id }}" data-name="{{ item.step or item.name }}">Mark as sorted</button>
   </div>
+  {% if edit %}
+  <details data-key="decide-{{ item.id }}">
+    <summary>Decide what to do</summary>
+    <form class="decide" data-url="/api/calls/{{ item.id }}/decide" data-method="POST" data-keep="yes">
+      <input name="decision" maxlength="300" autocomplete="off" placeholder="Buy it from another shop today" aria-label="What have you decided?">
+      <button class="button line" type="submit">Send to {{ item.name }}</button>
+      <p class="problem" role="alert" hidden></p>
+    </form>
+  </details>
+  {% endif %}
   <details data-key="story-{{ item.id }}">
     <summary>What happened</summary>
     {{ story(item) }}
@@ -206,6 +225,7 @@
   <label><span>Phone number</span><input name="phone" type="tel" inputmode="tel" autocomplete="off" aria-label="Phone number"></label>
   <label><span>Step or team</span><input name="step" list="known-steps" autocomplete="off" aria-label="Step or team"></label>
   <label><span>Work (optional)</span><input name="task" autocomplete="off" aria-label="Work, optional"></label>
+  <label><span>Reports to (optional)</span><input name="manager" list="known-people" autocomplete="off" aria-label="Reports to, optional"></label>
   <label><span>Language</span><select name="language" aria-label="Language">{% for language in languages %}<option>{{ language }}</option>{% endfor %}</select></label>
 </div>
 {% endmacro %}

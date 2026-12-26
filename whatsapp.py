@@ -171,11 +171,11 @@ def chase(client, now):
     for item in today.build(db.list_orders(), db.items(now), now, sample=False, **db.get_process())["following"]:
         if item["next_at"] > now or not isinstance(item["id"], int):
             continue
-        promise = item.get("promise") if item["look"] == "stuck" else None
+        promise = item.get("promise") if item["look"] == "stuck" and not item.get("decided_at") else None
         person = team.get((promise["who"] if promise else item["name"]).casefold())
         if not person or not reachable(person, now):
             continue  # after a while the owner is told that we could not check
-        text = f"{intake.sentence(promise['what'])} Is it done? If not, by when?" if promise else intake.ask(person, now)
+        text = today.nudge(item, intake.ask(person, now), intake.boss(item))
         send(person, sarvam.translate(client, text, person["language"]))
         db.asked_about(item["id"])
 
@@ -199,6 +199,36 @@ def heads_up(client, now):
             db.handled(key)
 
 
+def tell_managers(client, now):
+    """Tells the manager first, once for each thing. The owner hears if it is still open two hours later."""
+    if today.call_time(now) != now:
+        return
+    team = {p["id"]: p for p in db.list_people()}
+    for item in today.build(db.list_orders(), db.items(now), now, sample=False, **db.get_process())["needs"]:
+        manager = team.get(item["manager_id"])
+        if item["look"] == "urgent" or item["told_at"] or item["decided_at"] or not manager or not reachable(manager, now):
+            continue  # danger goes straight to the owner, and so does anything a manager can't be told
+        send(manager, sarvam.translate(client, f"{summary(item)}. Can you sort this out? Reply with who will fix it, and by when. The owner hears in two hours if it is still open.", manager["language"]))
+        db.told_manager(item["id"])
+
+
+def summary(item):
+    call = f"Call {item['call']}: {item['phone']}" if item["phone"] else ""
+    return " ".join(filter(None, [f"{item['step'] or item['name']}:", item["text"], item["stopped"], item["why"], item["dates"], item["late"], call]))
+
+
+def pass_on(answer_id, decision, now):
+    """Sends the owner's decision to the person it is about. Returns their name, and whether they could be told."""
+    item = next((i for i in db.items(now) if i["id"] == answer_id and i["state"] == "done"), None)
+    if not item:
+        raise db.Invalid("This is no longer open. Reload the page.")
+    person = next(p for p in db.list_people() if p["id"] == item["person_id"])
+    told = serves() and reachable(person, now)
+    if told:
+        send(person, sarvam.translate(sarvam.connect(), f"The owner has decided: {decision}. I will check on this later.", person["language"]))
+    return person["name"], told
+
+
 def owner():
     """The owner's own WhatsApp number, if they want to hear at once."""
     try:
@@ -214,11 +244,10 @@ def tell_owner(now):
         return
     for item in today.build(db.list_orders(), db.items(now), now, sample=False, **db.get_process())["needs"]:
         promise = item.get("promise") or {}
-        key = f"told-{item['id']}-{item['look']}-{promise.get('by')}-{item.get('asked')}"
+        key = f"told-{item['id']}-{item['look']}-{promise.get('by')}-{item.get('asked')}-{item.get('decided_at')}"
         if db.is_handled(key) or (item["look"] != "urgent" and today.call_time(now) != now):
             continue
-        call = f"Call {item['call']}: {item['phone']}" if item["phone"] else ""
-        send({"phone": phone}, " ".join(filter(None, [f"{item['step'] or item['name']}:", item["text"], item["stopped"], item["why"], item["late"], call])))
+        send({"phone": phone}, summary(item))
         db.handled(key)
 
 
@@ -239,6 +268,7 @@ def look(client, now):
         db.handled(sid)
     chase(client, now)
     heads_up(client, now)
+    tell_managers(client, now)
     tell_owner(now)
 
 

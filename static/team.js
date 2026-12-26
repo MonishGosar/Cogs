@@ -1,7 +1,7 @@
 // Team screen: read a pasted list, let the owner fix it, then save. The page reloads after a save.
 
 const $ = (id) => document.getElementById(id);
-const KEYS = ["name", "phone", "step", "task", "language"];
+const KEYS = ["name", "phone", "step", "task", "manager", "language"];
 // Numbers that start with 00000 cannot ring anyone.
 const EXAMPLE = `Name, Phone, Team, Work, Language
 Asha, 00000 00011, Cutting, Shear 2, Marathi

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Test call | {{ brand }}{% endblock %}
+{% block body %}
+<header class="wide plain">
+  <nav class="topline"><span class="name">{{ brand }}</span> <span class="tag">Test</span></nav>
+  <h1 id="headline" aria-live="polite">{% if test.way == "browser" and test.state == "ready" and not test.old %}Hello {{ test.name }}. Ready to talk?{% else %}This link has been used or is too old.{% endif %}</h1>
+</header>
+<main class="wide talking">
+  {% if test.way == "browser" and test.state == "ready" and not test.old %}
+  <section class="card">
+    <p class="aside">Act this out, in {{ test.language }} and in your own words</p>
+    <p class="what">{{ test.say }}</p>
+  </section>
+  <p id="notice">You will be talking to an AI. Sarvam turns your voice into text. {{ brand }} saves the text for this test, but not the recording.</p>
+  <button class="button" type="button" id="talk" data-token="{{ test.token }}" data-brand="{{ brand }}">Agree and start</button>
+  <p class="problem" id="problem" role="alert" hidden></p>
+  <ol class="said-so-far" id="said" aria-live="polite"></ol>
+  <button class="quiet" type="button" id="end" hidden>End the call</button>
+  {% else %}
+  <p>Ask the person who sent it for a new one.</p>
+  {% endif %}
+</main>
+{% endblock %}
+{% block script %}{% if test.way == "browser" and test.state == "ready" and not test.old %}<script src="/static/talk.js"></script>{% endif %}{% endblock %}

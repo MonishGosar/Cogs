@@ -8,28 +8,46 @@ import sarvam
 import today
 
 QUESTION = "How many are done at {step}, in total? Is anything stopping the work? Who will fix it, and by when?"
+STRANGER = "Someone else answered."
 WORST_FIRST = ("urgent", "stuck", "unclear", "fine")
 
 
-def read(client, step, words, english, now, asked=None):
-    """The status, the count and the promise in one message. asked: our last question, if it was a special one."""
-    asked = {"speaker": "assistant", "text": asked or QUESTION.format(step=step or "your work")}
+def read(client, step, words, english, now, asked=None, talk=None, name=""):
+    """The status, the count and the promise in one message, or in a whole call.
+
+    name: who we asked, so that a stranger who answers can be told apart.
+    asked: our last question, if it was a special one.
+    talk: every turn of a call, each with role (agent or worker), text and english.
+    """
+    asked, enough = f"Hello {name}. ".replace("Hello . ", "") + (asked or QUESTION.format(step=step or "your work")), judge.ENOUGH_TURNS if talk else 1
+    if not talk:
+        talk = [{"role": "agent", "text": asked, "english": asked}, {"role": "worker", "text": words, "english": english}]
+    said = lambda key: [{"speaker": "worker" if t["role"] == "worker" else "assistant", "text": t[key]} for t in talk]
+
     # Judged twice, on their own words and on the English. If the two differ, the more worrying one counts.
-    statuses = []
-    for text in dict.fromkeys((words, english)):
-        found = sarvam.answers(client, [asked, {"speaker": "worker", "text": text}]) if text.strip() else None
-        statuses.append(judge.decide(found, [{"role": "worker", "text": text}], enough=1))
-    status = min(statuses, key=WORST_FIRST.index)
+    versions = [said("text")] + ([said("english")] if said("english") != said("text") else [])
+    spoken = lambda turns: any(t["speaker"] == "worker" and t["text"].strip() for t in turns)
 
-    turns = [asked, {"speaker": "worker", "text": words}]
-    if english != words:
-        turns.append({"speaker": "worker, in English", "text": english})
-    return {"status": status, **sarvam.details(client, turns, now)}
+    form = []
+    for turn in talk:
+        form.append({"speaker": "worker" if turn["role"] == "worker" else "assistant", "text": turn["text" if turn["role"] == "worker" else "english"]})
+        if turn["role"] == "worker" and turn["english"] != turn["text"]:
+            form.append({"speaker": "worker, in English", "text": turn["english"]})
+    details, *judged = sarvam.together(lambda: sarvam.details(client, form, now),
+                                       *[lambda turns=turns: sarvam.answers(client, turns) if spoken(turns) else None for turns in versions])
+    statuses = [judge.decide(found, [{"role": t["speaker"], "text": t["text"]} for t in turns], enough=enough) for found, turns in zip(judged, versions)]
+    return {"status": min(statuses, key=WORST_FIRST.index), "stop": any(map(judge.wants_no_calls, judged)),
+            "wrong_person": any(map(judge.is_wrong_person, judged)), **details}
 
 
-def ask(person, now):
+def boss(person):
+    """Who hears next when this person can't settle it."""
+    return f"{person['manager']} or the owner" if person.get("manager") else "the owner"  # a manager may be out of reach
+
+
+def ask(person, now, spoken=False):
     """The question for this person today, with the last count and the date in it."""
-    return today.question(person["step"], pick_order(person["step"], ""), db.get_process()["leads"], now)
+    return today.question(person["step"], pick_order(person["step"], ""), db.get_process()["leads"], now, spoken)
 
 
 def behind(order, step, counted, now):
@@ -39,13 +57,26 @@ def behind(order, step, counted, now):
     return today.slipping({**order, "counts": {**order["counts"], step: new}}, step, db.get_process()["leads"], now)
 
 
-def take(client, person, words, english, now, outside_id=None):
-    """Saves what this person said, updates the order, and returns our reply in short English sentences."""
+def take(client, person, words, english, now, outside_id=None, talk=None, spoken=False):
+    """Saves what this person said, updates the order, and returns our reply in short English sentences.
+
+    spoken: the reply is read aloud, so it repeats less.
+    talk: every turn, when this was a whole call. Nobody hears the reply then.
+    """
     mine = [a for a in db.answers() if a["person_id"] == person["id"] and a["status"] != "asked"]
     before = mine[-1] if mine and mine[-1]["status"] == "stuck" and not mine[-1]["sorted_at"] else None  # their problem, if it is still open
-    found = read(client, person["step"], words, english, now, f"You said: {before['text']} Is it fixed? If not, who will fix it, and by when?" if before else None)
+    found = read(client, person["step"], words, english, now, f"You said: {before['text']} Is it fixed? If not, who will fix it, and by when?" if before else None, talk, person["name"])
+    if found["stop"]:
+        db.stop_person(person["id"])
+    if found["status"] != "urgent" and (found["stop"] or found["wrong_person"]):
+        # Nothing about the order is said to someone who may be a stranger, or who wants to be left alone.
+        fact = "Asked us not to call again." if found["stop"] else STRANGER
+        saved = db.add_answer(person["id"], "unclear", fact, outside_id, words=words, english=english)
+        return [] if not saved else ["You won't get any more calls or messages from us."] if found["stop"] else ["Sorry, I have the wrong person. Thank you."]
     if before and found["by"] and found["status"] in ("unclear", "fine"):
         found["status"] = "stuck"  # "Suresh, by 2" answers our question; the problem is still there until then
+    if before and found["status"] == "unclear":
+        found["status"] = "stuck"  # a problem stays open until someone clearly says it is solved
     if before and found["status"] == "stuck" and not found["problem"]:
         found["problem"] = before["what"] or before["text"]
     lines, held = settle(person, found, now)
@@ -56,7 +87,7 @@ def take(client, person, words, english, now, outside_id=None):
     if found["done"] is not None and order:
         counted = new_count(order, person["step"], found["done"], found["counted"])
         if counted > order["target"]:
-            wrong, counted = f"The order is for {today.count(order['target'])} {order['what']}. Please send the total number again.", None
+            wrong, counted = f"The order is for {today.count(order['target'])} {order['what']}. What is the right total?", None
 
     # "It is fine" is not taken as an answer while the numbers say the step is late or has not moved.
     slip = behind(order, person["step"], counted, now) if found["status"] == "fine" and order and not held else None
@@ -67,7 +98,7 @@ def take(client, person, words, english, now, outside_id=None):
     promise = {"what": found["problem"] or "This", "who": found["who"] or person["name"], "by": found["by"]} if found["by"] else None
     old = before and before["promise"]
     if promise and old and promise["who"].casefold() == old["who"].casefold() and promise["by"] != old["by"]:
-        promise.update(was=old["was"] or old["by"], moved=old["moved"] + 1)
+        promise.update(was=old["was"] or old["by"], moved=old["moved"] + 1, dates=[*old["dates"], {"by": promise["by"], "why": found["cause"]}])
 
     since = (found["since"] or (before and before["since"])) if found["status"] == "stuck" else None
     if wrong:
@@ -79,24 +110,28 @@ def take(client, person, words, english, now, outside_id=None):
     if counted is not None:
         db.set_count(order["id"], person["step"], counted)
         lines.append(f"Noted. {today.count(counted)} of {today.count(order['target'])} {order['what']} are done at {person['step']}, in total. "
-                     "If this is wrong, send the right total.")
+                     "If this is wrong, tell me the right total.")
 
     if found["status"] == "urgent":
         lines.insert(0, "If anyone is hurt or in danger, get help from people nearby and call 112 now. Phone the owner yourself too.")
     elif found["status"] == "stuck":
-        lines.append(f"{promise['who']} will fix it by {today.when(promise['by'], now)}. We will check then." if promise else "Who will fix this, and by when?" + ("" if since else " When did it stop?"))
+        if promise and promise.get("was") and promise["by"].date() > promise["was"].date():
+            lines.append(f"The first date was {today.when(promise['was'], now)}. I will tell {boss(person)} that the date has changed.")
+        lines.append(f"{promise['who']} will fix it by {today.when(promise['by'], now)}. We will check then." if promise else
+                     f"I still don't know who will fix it, so I will tell {boss(person)}." if before and not old else "Who will fix this, and by when?" + ("" if since else " When did it stop?"))
+    elif found["status"] == "unclear" and mine and mine[-1]["status"] == "unclear" and mine[-1]["at"].date() == now.date():
+        lines.append(f"I still don't have a clear answer, so I will tell {boss(person)}. If anything is stopping the work, tell me at any time.")
     elif slip:
         lines.append(f"{slip} What is the reason for the delay, and by when will it finish?")
     elif found["status"] == "unclear":
-        lines.append(ask(person, now))
+        lines.append(f"I need the number to write it down. How many {order['what']} are done at {person['step']}, in total? Is anything stopping the work?"
+                     if spoken and order else ask(person, now))
     if not mine:
         lines.insert(0, "I am an AI assistant for your factory. The owner reads these answers. If work stops, tell me straight away. Send STOP to end these messages.")
     return lines or ["Thank you. Noted."]
 
 
-def sentence(text):
-    text = text.strip().rstrip(".")
-    return f"{text[0].upper()}{text[1:]}." if text else ""
+sentence = today.sentence
 
 
 def pick_order(step, said):
@@ -117,13 +152,16 @@ def new_count(order, step, number, counted):
 def settle(person, found, now):
     """When this person had promised something for someone else, their answer changes that promise. Says if it did."""
     lines, held = [], False
+    team = {p["id"]: p["manager_id"] for p in db.list_people()}
     for answer in db.answers():
         promise = answer["promise"]
         waiting = promise and answer["status"] == "stuck" and not answer["sorted_at"] and answer["person_id"] != person["id"]
-        if not waiting or promise["who"].casefold() != person["name"].casefold():
+        # A manager we told may give the new date too. One with a step of their own may only mean that step.
+        manages = waiting and answer["told_at"] and not person["step"] and team.get(answer["person_id"]) == person["id"]
+        if not waiting or (promise["who"].casefold() != person["name"].casefold() and not manages):
             continue
         if found["by"] and found["by"] != promise["by"]:
-            db.move_promise(answer["id"], found["by"])
+            db.move_promise(answer["id"], found["by"], found["cause"])
             lines.append(f"Noted. {sentence(promise['what'])[:-1]}: {today.when(found['by'], now)}. We will check then.")
             held = True
         elif found["status"] == "fine":

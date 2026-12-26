@@ -5,6 +5,7 @@ Every function returns plain data, and every failure becomes Trouble with a mess
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
 
 import httpx
@@ -13,8 +14,10 @@ from sarvamai.core.api_error import ApiError
 
 import judge
 
-HEAR, JUDGE, READ, TRANSLATE = "saaras:v4", "sarvam-prism", "sarvam-105b-conversations", "mayura:v1"
+HEAR, JUDGE, READ, TRANSLATE, SPEAK = "saaras:v4", "sarvam-prism", "sarvam-105b-conversations", "mayura:v1", "bulbul:v4-flash"
 CODES = {"Hindi": "hi-IN", "Marathi": "mr-IN", "Gujarati": "gu-IN", "English": "en-IN"}
+VOICES = {"Hindi": "kavya_hi_conversational", "Marathi": "ishita_mr_conversational", "Gujarati": "pooja_gu_conversational",
+          "English": "roopa_en_conversational"}
 # Shop-floor words to listen for. One fixed list for every recording, so it never gives an answer away.
 WORDS = ["casting", "polishing", "plating", "stone setting", "packing", "furnace", "billet", "rolling", "bearing",
          "shear", "dispatch", "chemical", "maal", "piece", "tonne", "lathe", "milling", "grinding"]
@@ -47,11 +50,24 @@ def ask(call, **details):
         raise Trouble("Could not reach Sarvam. Check the internet and try again.") from error
 
 
+def together(*jobs):
+    """Runs independent questions at the same time, because someone is waiting for the reply. Answers in the same order."""
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        return [job.result() for job in [pool.submit(job) for job in jobs]]
+
+
 def hear(client, name, audio):
     """What was said in a recording of up to 30 seconds, in the speaker's own words and in English."""
     listen = lambda mode: ask(client.speech_to_text.transcribe, file=(name, audio), model=HEAR, mode=mode, keyterms=WORDS)
-    own = listen("transcribe")
-    return {"words": own.transcript or "", "english": listen("translate").transcript or "", "language": own.language_code}
+    own, english = together(lambda: listen("transcribe"), lambda: listen("translate"))
+    return {"words": own.transcript or "", "english": english.transcript or "", "language": own.language_code}
+
+
+def speak(client, text, language):
+    """Our words as an mp3, in base64."""
+    said = ask(client.text_to_speech.convert, text=text, language_code=CODES.get(language, "en-IN"), model=SPEAK,
+               speaker=VOICES.get(language, VOICES["English"]), output_audio_codec="mp3")
+    return said.audios[0]
 
 
 def answers(client, turns):
@@ -77,14 +93,86 @@ def translate(client, text, language):
     return said if said.strip() and digits(said) == digits(text) else text
 
 
+# --- Phone calls ----------------------------------------------------------
+# Sarvam's agent does the talking. We place the call, and fetch what was said once it has ended.
+# We ask for the result instead of waiting to be told, so this needs no public address.
+
+APPS = "https://apps.sarvam.ai/api"
+LINE = ("SARVAM_CALLS_KEY", "SARVAM_ORG_ID", "SARVAM_WORKSPACE_ID", "SARVAM_APP_ID", "SARVAM_APP_VERSION", "SARVAM_CONNECTION_ID", "SARVAM_AGENT_NUMBER")
+web = httpx.Client(timeout=20)
+
+
+def missing():
+    """The settings still needed before a phone can ring."""
+    return [name for name in LINE if not os.environ.get(name)]
+
+
+def apps(method, address, **more):
+    try:
+        answer = web.request(method, f"{APPS}/{address}", headers={"X-API-Key": os.environ["SARVAM_CALLS_KEY"]}, **more)
+        if answer.status_code < 400:
+            return answer.json()
+    except (httpx.HTTPError, ValueError) as error:
+        raise Trouble("Could not reach Sarvam's calling service. Check the internet and try again.") from error
+    raise Trouble({
+        401: "Sarvam refused the calling key. Check SARVAM_CALLS_KEY in .env.", 403: "Sarvam refused the calling key. Check SARVAM_CALLS_KEY in .env.",
+        402: "There are no Sarvam credits left.", 429: "Four calls are already running. Try again when one ends.",
+    }.get(answer.status_code, f"Sarvam's calling service answered with error {answer.status_code}. Check the SARVAM_ settings in .env."), answer.status_code)
+
+
+def ring(phone, language, variables):
+    """Rings one phone now. Returns the id that finds the result later."""
+    if missing():
+        raise Trouble("Ringing a phone isn't set up yet.")
+    at = os.environ
+    if not at["SARVAM_APP_VERSION"].isdigit():
+        raise Trouble("SARVAM_APP_VERSION must be a number, such as 1.")
+    return apps("POST", f"outbounds/v1/orgs/{at['SARVAM_ORG_ID']}/workspaces/{at['SARVAM_WORKSPACE_ID']}/outbounds", json={
+        "app_config": {
+            "app_id": at["SARVAM_APP_ID"], "app_version": int(at["SARVAM_APP_VERSION"]),
+            "connection_config": {"connection_id": at["SARVAM_CONNECTION_ID"], "agent_phone_number": at["SARVAM_AGENT_NUMBER"]},
+            "agent_variables": variables, "app_overrides": {"initial_language_name": language}},
+        "user_config": {"user_phone_number": phone}})["attempt_id"]
+
+
+def outcome(attempt, since, now):
+    """How a call went: state (calling, processing, done, no_answer or failed), why it failed, and the turns if it is done."""
+    base = f"analytics/v1/{os.environ['SARVAM_ORG_ID']}/{os.environ['SARVAM_WORKSPACE_ID']}/{os.environ['SARVAM_APP_ID']}"
+
+    def find(what, field, **more):
+        # The same question is answered from a copy for a minute. The time in it changes, so ours is always new.
+        found = apps("GET", f"{base}/{what}", params={
+            "start_datetime": (since - timedelta(minutes=5)).isoformat(), "end_datetime": (now + timedelta(minutes=5)).isoformat(),
+            "filter_conditions": json.dumps([{"field": field, "operator": "equals", "value": attempt}]), **more}).get("items") or []
+        return found[0] if found else None
+
+    tried = find("attempts", "attempt_id")
+    status = str((tried or {}).get("connectivity_status") or "").casefold()
+    if not status:
+        return {"state": "calling"}
+    if status in ("no_answer", "busy"):
+        return {"state": "no_answer"}
+    if status != "connected":
+        return {"state": "failed", "why": str(tried.get("failure_reason") or "")[:200]}
+    call = find("interactions", "job_id", include_transcript="true")
+    own, english = (call or {}).get("original_transcript") or [], (call or {}).get("translate_transcript") or []
+    if not own:
+        return {"state": "processing"}
+    # Entry for entry the same turns, in two languages.
+    english = english if len(english) == len(own) else own
+    return {"state": "done", "turns": [{"role": "worker" if turn["role"] == "user" else "agent", "text": turn["text"], "english": same["text"]}
+                                       for turn, same in zip(own, english)]}
+
+
 # --- Counts and promises --------------------------------------------------
 
 DETAILS = {
-    "type": "object", "additionalProperties": False, "required": ["done", "counted", "problem", "who", "day", "time", "since"],
+    "type": "object", "additionalProperties": False, "required": ["done", "counted", "problem", "cause", "who", "day", "time", "since"],
     "properties": {
         "done": {"type": ["integer", "null"], "description": "How many pieces or tonnes are finished, only if a number was said"},
         "counted": {"type": "string", "enum": ["today", "total", "unknown"], "description": "Whether that number is for today only or everything so far. unknown unless the worker made it clear"},
-        "problem": {"type": "string", "description": "What is in the way, in at most ten plain English words. Empty if nothing is"},
+        "problem": {"type": "string", "description": "What is in the way, in at most ten plain English words. Empty if nothing is, or if the worker did not say what"},
+        "cause": {"type": "string", "description": "Why the worker says something is late or its date has changed, in at most ten plain English words. Empty if the worker gave no reason"},
         "who": {"type": "string", "description": "Who will fix it, exactly as named. Empty if nobody was named"},
         "day": {"type": "string", "enum": ["today", "tomorrow", "none"], "description": "The day it will be fixed. none if no time was given"},
         "time": {"type": "string", "description": "The promised time as HH:MM on a 24-hour clock. Empty if no time was given"},
@@ -128,13 +216,15 @@ def check(form, said, now, own=None, english=""):
         "done": done if isinstance(done, int) and not isinstance(done, bool) and done in numbers else None,
         "counted": form.get("counted") if form.get("counted") in ("today", "total") else "unknown",
         "problem": "" if NO_PROBLEM.match(problem) else problem,
+        "cause": str(form.get("cause") or "").strip()[:200],
         "who": str(form.get("who") or "") if str(form.get("who") or "").casefold() in said.casefold() else "",
         "by": promised(form.get("day"), form.get("time"), now),
         "since": began(form.get("since"), numbers_in(f"{own} {english}"), now),
     }
 
 
-NO_PROBLEM = re.compile(r"(nothing|none|no (problems?|issues?|trouble|difficulty|difficulties))\b", re.I)
+# "Something is stopping the work" only repeats our question. It is not a fact anyone told us.
+NO_PROBLEM = re.compile(r"(nothing|something|anything|none|work is not stop\w*|no (problems?|issues?|trouble|difficulty|difficulties))\b", re.I)
 
 
 def clock_time(text):

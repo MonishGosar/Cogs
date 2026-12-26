@@ -102,6 +102,7 @@ def shop(visitor, monkeypatch):
     monkeypatch.delenv("WHATSAPP_ACCOUNT", raising=False)
     monkeypatch.delenv("WHATSAPP_NUMBER", raising=False)
     shop = Shop(monkeypatch)
+    monkeypatch.setattr(whatsapp.sarvam, "connect", lambda: shop.client)
     db.save_process([{"name": name} for name in ("Polishing", "Plating", "Packing")], True)
     db.add_people([{"name": "Ramesh", "phone": RAMESH, "language": "Hindi", "step": "Plating"},
                    {"name": "Suresh", "phone": SURESH, "language": "Hindi", "task": "Buys material"},
@@ -246,7 +247,7 @@ def test_asking_everyone_reaches_only_people_who_wrote_to_us(shop):
     shop.writes(RAMESH, "hello", {"specific": 0.1})
     shop.sent.clear()
     assert whatsapp.ask_everyone(shop.client, shop.now) == {"asked": 1, "away": ["Kavita", "Suresh"]}
-    assert "How many are done at Plating" in shop.replies(RAMESH)[0]
+    assert "How many necklaces are done at Plating" in shop.replies(RAMESH)[0]
     assert "Waiting for Ramesh." in [f["title"] for f in shop.screen()["following"]]
     shop.now += timedelta(days=1)
     assert whatsapp.ask_everyone(shop.client, shop.now)["asked"] == 0  # WhatsApp's 24 hours are over
@@ -318,7 +319,7 @@ def test_theek_hai_is_answered_with_the_facts(shop):
     db.set_count(1, "Plating", "1000")
     shop.writes(RAMESH, "theek hai, line chal raha hai", VAGUE)
     reply = shop.replies(RAMESH)[-1]
-    assert "the last count at Plating is 1,000" in reply and "How many are done at Plating" in reply
+    assert "the last count at Plating is 1,000" in reply and "How many necklaces are done at Plating" in reply
     assert not shop.screen()["needs"]
     shop.writes(RAMESH, "haan sab theek hai", VAGUE)
     assert shop.screen()["needs"][0]["why"] == "Asked Ramesh twice, and there is still no clear answer."
@@ -407,3 +408,111 @@ def test_the_owner_is_woken_only_for_danger(shop, monkeypatch):
     assert len(shop.replies(OWNER)) == 1
     shop.writes(KAVITA, "someone is hurt", {"urgent": 0.9}, {"problem": "someone is hurt"})
     assert len(shop.replies(OWNER)) == 2 and "Someone is hurt." in shop.replies(OWNER)[-1]
+
+
+# --- Managers, dates and decisions ---
+
+ANIL = "+919876543214"
+
+
+def managed(shop, heard=True):
+    """Ramesh and Suresh report to Anil, who has no step of his own."""
+    assert not db.add_people([{"name": "Anil", "phone": ANIL, "language": "English"}], consent=True)
+    for person in db.list_people():
+        if person["name"] in ("Ramesh", "Suresh"):
+            db.change_person(person["id"], {**person, "manager": "Anil"}, consent=False)
+    if heard:
+        shop.writes(ANIL, "hello", {"specific": 0.1})
+    shop.sent.clear()
+
+
+def needs(shop):
+    return [n["name"] for n in shop.screen()["needs"] if n["name"] == "Ramesh"]
+
+
+def test_the_manager_hears_first_and_the_owner_two_hours_later(shop):
+    managed(shop)
+    shop.writes(RAMESH, "machine is off", STUCK, {"problem": "the machine is off"})
+    [told] = shop.replies(ANIL)
+    assert "The machine is off" in told or "the machine is off" in told.casefold()
+    assert "The owner hears in two hours" in told and not needs(shop)
+    [chase] = [f for f in shop.screen()["following"] if f["name"] == "Ramesh"]
+    assert "Anil was told at 12:30 pm." in chase["text"] and chase["next"] == "You hear at 2:30 pm if it is still open"
+    shop.look()
+    assert len(shop.replies(ANIL)) == 1
+    shop.later(hours=2, minutes=1)
+    assert needs(shop) == ["Ramesh"]
+
+
+def test_a_manager_we_cannot_write_to_does_not_delay_the_owner(shop):
+    managed(shop, heard=False)
+    shop.writes(RAMESH, "machine is off", STUCK, {"problem": "the machine is off"})
+    assert needs(shop) == ["Ramesh"] and not shop.replies(ANIL)
+
+
+def test_danger_skips_the_manager(shop):
+    managed(shop)
+    shop.writes(RAMESH, "someone is hurt", {"urgent": 0.9})
+    assert needs(shop) == ["Ramesh"] and not shop.replies(ANIL)
+
+
+def test_every_date_is_kept(shop):
+    promised(shop)
+    shop.writes(SURESH, "at 5", {"blocked": 0.7}, {"day": "today", "time": "17:00", "cause": "The van is late"})
+    shop.writes(SURESH, "tomorrow at 9", {"blocked": 0.7}, {"day": "tomorrow", "time": "09:00", "cause": "The shop was closed"})
+    [need] = shop.screen()["needs"]
+    assert need["dates"] == "Dates given: 2 pm, then 5 pm (The van is late), then tomorrow, 9 am (The shop was closed)."
+
+
+def test_the_second_question_is_firmer_and_says_who_hears_next(shop):
+    managed(shop)
+    promised(shop)
+    shop.later(hours=1, minutes=50)
+    shop.later(minutes=46)
+    first, second = [t for t in shop.replies(SURESH) if "Is it done" in t]
+    assert "second time" not in first and "second time" in second and "I will tell Anil or the owner" in second
+
+
+def test_the_owners_decision_is_passed_on_and_checked(shop, owner):
+    shop.writes(RAMESH, "machine is off", STUCK, {"problem": "the machine is off"})
+    [need] = shop.screen()["needs"]
+    shop.sent.clear()
+    said = owner.post(f"/api/calls/{need['id']}/decide", json={"decision": "Call the outside mechanic."}).json()["message"]
+    assert said.startswith("Sent to Ramesh") and "Call the outside mechanic" in shop.replies(RAMESH)[0]
+    view = shop.screen()
+    assert not view["needs"] and view["following"][0]["text"] == "You decided: Call the outside mechanic."
+    shop.later(hours=2, minutes=1)
+    assert "The owner has decided: Call the outside mechanic. Is it done?" in shop.replies(RAMESH)[-1]
+    shop.later(minutes=46)
+    shop.later(minutes=46)
+    assert "there is still no answer" in shop.screen()["needs"][0]["why"]
+
+
+def test_a_decision_we_cannot_send_is_said_plainly(shop, owner):
+    shop.writes(RAMESH, "machine is off", STUCK, {"problem": "the machine is off"})
+    [need] = shop.screen()["needs"]
+    with db.connect() as con:
+        con.execute("UPDATE workers SET heard_at = NULL")  # they have not written to us in the last day
+    assert "please tell them yourself" in owner.post(f"/api/calls/{need['id']}/decide", json={"decision": "Wait"}).json()["message"]
+    assert owner.post(f"/api/calls/{need['id']}/decide", json={"decision": " "}).status_code == 422
+    assert owner.post("/api/calls/999/decide", json={"decision": "Wait"}).status_code == 422
+
+
+def test_saying_do_not_call_me_in_a_sentence_stops_everything(shop):
+    shop.writes(RAMESH, "please never call me again", {"stop_calls": 0.9})
+    assert db.person_with(RAMESH)["stopped_at"] and "You won't get any more" in shop.replies(RAMESH)[0]
+
+
+def test_a_problem_stays_open_when_the_next_answer_is_unclear(shop):
+    shop.writes(RAMESH, "machine is off", STUCK, {"problem": "the machine is off"})
+    shop.writes(RAMESH, "I don't know", {"specific": 0.1})
+    assert db.answers()[-1]["status"] == "stuck" and "I still don't know who will fix it" in shop.replies(RAMESH)[-1]
+
+
+def test_a_manager_must_be_on_the_team(shop):
+    left = db.add_people([{"name": "Asha", "phone": "9876543219", "language": "Hindi", "manager": "Nobody"}], consent=True)
+    assert "isn't on your team yet" in left[0]["problem"]
+    assert not db.add_people([{"name": "Asha", "phone": "9876543219", "language": "Hindi", "manager": "Bina"},
+                              {"name": "Bina", "phone": "9876543218", "language": "Hindi"}], consent=True)
+    chart = today.chart(db.list_people())
+    assert [p["name"] for p in chart] == ["Bina", "Kavita", "Ramesh", "Suresh"] and chart[0]["people"][0]["name"] == "Asha"

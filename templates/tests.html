@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Test calls | {{ brand }}{% endblock %}
+{% set judged = tests | rejectattr("ok", "none") | list %}
+{% block body %}
+<header class="wide plain">
+  {{ parts.nav(page, sample, known) }}
+  <h1 id="headline">{% if judged %}{{ parts.lines([say(judged | selectattr("ok") | list | length, "test", "tests") ~ " of " ~ say(judged | length) | lower ~ " went as expected."]) }}{% else %}{{ parts.lines(["Test it with real voices."]) }}{% endif %}</h1>
+</header>
+<main class="wide" id="tests" data-running="{{ 'yes' if running else 'no' }}">
+  <p class="lead">You or a friend acts out one case, such as “says it is fine, but the step is late”. {{ brand }} asks the questions, and this page shows whether it understood. Each test uses a made-up workshop, so your own orders don't change.</p>
+  {% if allowed %}
+  <details class="card add" open>
+    <summary><b>New test</b></summary>
+    <form id="new">
+      <div class="fields">
+        <label><span>Who will talk?</span><input name="name" autocomplete="off" placeholder="First name"></label>
+        <label><span>Language</span><select name="language">{% for language in languages %}<option>{{ language }}</option>{% endfor %}</select></label>
+        <label class="case"><span>What will they act out?</span><select name="case">{% for key, case in cases.items() %}<option value="{{ key }}"{% if case.phone_only %} data-phone{% endif %}>{{ case.title }}</option>{% endfor %}</select></label>
+      </div>
+      <fieldset class="ways">
+        <legend>How?</legend>
+        <label class="tick"><input type="radio" name="way" value="browser" checked> <span>Talk in the browser. You get a link to open or share.</span></label>
+        <label class="tick"><input type="radio" name="way" value="phone"{% if missing %} disabled{% endif %}> <span>Ring a phone.{% if missing %} <span class="aside">Not set up yet. See what is needed below.</span>{% endif %}</span></label>
+      </fieldset>
+      <div id="phone" hidden>
+        <label for="number">Their phone number</label>
+        <input id="number" name="phone" type="tel" inputmode="tel" autocomplete="off">
+        <label class="tick"><input type="checkbox" name="agreed"> <span>They agreed to get this call from an AI, and know that it is recorded.</span></label>
+      </div>
+      <p class="problem" role="alert" hidden></p>
+      <button class="button" type="submit">Make the test</button>
+    </form>
+    {% if here %}<p class="aside">{{ brand }} is running on this computer, so browser links open only here. Friends can sit next to you and use this computer. Once {{ brand }} is online, links work on any phone.</p>{% endif %}
+  </details>
+
+  {% if tests %}
+  <section class="group">
+    <h2>Your tests</h2>
+    <ul class="rows">
+      {% for test in tests %}
+      <li>
+        <details class="one" data-key="{{ test.token }}"{% if loop.first %} open{% endif %}>
+          <summary><span class="who"><b>{{ test.title }}</b> <span>{{ test.name }}, {{ test.language }}</span></span>
+            <span class="{{ 'badge' if test.ok is not none }}{{ ' stuck' if test.ok is false }}">{% if test.ok %}As expected{% elif test.ok is false %}Not as expected{% elif test.state == "ready" %}{{ "Link has expired" if test.old else "Ready to talk" }}{% elif test.state == "talking" %}Talking now{% elif test.state in words %}{{ words[test.state] }}{% else %}{{ test.word or "Ended without an answer" }}{% endif %}</span></summary>
+          <dl class="facts">
+            <div><dt>Say this</dt><dd>{{ test.say }}</dd></div>
+            <div><dt>What should happen</dt><dd>{{ test.expect }}</dd></div>
+            {% if test.facts %}<div><dt>What it understood</dt><dd><b>{{ test.word }}.</b> {{ test.facts | join(" ") }}</dd></div>{% endif %}
+            {% if test.problem %}<div><dt>Problem</dt><dd>{{ test.problem }}</dd></div>{% endif %}
+          </dl>
+          {% if test.talk %}{{ parts.words_said(test) }}{% endif %}
+          <div class="do">
+            {% if test.way == "browser" and test.state == "ready" and not test.old %}<a class="button line" href="/talk/{{ test.token }}" target="_blank" rel="noopener">Open the call</a>
+            <button class="quiet" type="button" data-copy="{{ home }}/talk/{{ test.token }}">Copy the link</button>{% endif %}
+            <button class="quiet" type="button" data-drop="{{ test.token }}">Delete this test</button>
+          </div>
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% elif me %}
+  <p class="problem">This account can't make test calls yet. Add its email to CALL_ACCOUNTS on the server. Calls cost money, so signing in is not enough.</p>
+  {% else %}
+  <p><a href="/mine">Sign in</a> to make a test. Nobody can ring a phone from the demo.</p>
+  {% endif %}
+
+  <section class="group">
+    <h2>What can be acted out</h2>
+    <ul class="rows">{% for case in cases.values() %}<li class="row"><span><b>{{ case.title }}</b> <span class="said">{{ case.expect }}</span></span>{% if case.phone_only %}<span class="aside">Phone only</span>{% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% if allowed and missing %}
+  <section class="group">
+    <h2>What is needed to ring a phone</h2>
+    <ol class="steps-to">
+      <li>On Sarvam's Voice Agents site, open Deploy, then Phone Numbers. Rent a number (this needs KYC), or connect one from Twilio, Exotel or another provider.</li>
+      <li>Create an agent there, and paste in the text from agent/prompt.md. Commit it.</li>
+      <li>Fill these settings, then restart {{ brand }}: {{ missing | join(", ") }}.</li>
+    </ol>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
+{% block script %}<script src="/static/tests.js"></script>{% endblock %}

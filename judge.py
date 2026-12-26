@@ -16,13 +16,14 @@ QUESTIONS = {
         "Did the worker say something concrete about what is done or what is left, "
         "rather than only a general 'it is fine' or 'it will be done'?"},
     "urgent": {"type": "noul", "instructions":
-        "Does the worker describe an injury, a danger, a threat or a medical problem?"},
+        "Is a person hurt or ill, or in danger of being hurt right now, such as by fire, gas, electricity or a threat? "
+        "A machine that is weak, repaired for now, or may stop is not a danger by itself."},
     "patched": {"type": "noul", "instructions":
         "Is the work going on only because of a temporary fix, or a part that may fail soon?"},
     "stop_calls": {"type": "noul", "instructions":
         "Did the worker clearly ask not to be called again by this assistant?"},
     "wrong_person": {"type": "noul", "instructions":
-        "Is the person who answered someone other than the worker who was called?"},
+        "Is the person who answered someone other than the worker who was called, or do they say that this is a wrong number?"},
     "reason": {"type": "choice", "instructions": "What is the main thing holding up the work?",
         "criteria": {
             "material": "Material or stock is missing or late",
@@ -78,3 +79,7 @@ def usable(answers):
 
 def wants_no_calls(answers):
     return usable(answers) and answers["stop_calls"] >= ASKED
+
+
+def is_wrong_person(answers):
+    return usable(answers) and answers["wrong_person"] >= ASKED

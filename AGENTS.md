@@ -4,7 +4,7 @@ A follow-up assistant for small factories. It asks the person who answers for ea
 
 Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on 30 Dec 2026, so 29 Dec is the last full day.
 
-**Next, before any new screen: one real voice note on WhatsApp, end to end,** then a real call in the browser. WhatsApp is built but has only met stand-ins so far. Sarvam itself has answered for real since 26 Dec, with synthetic voices only.
+**Next, before any new screen: real people on the Test calls screen,** first in the browser, then on a real phone, then one voice note on WhatsApp. The browser call has run end to end with real Sarvam, but only with synthetic voices. Phone calls and WhatsApp are built and have only met stand-ins.
 
 `ATKA_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
 
@@ -18,7 +18,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 ## Run it
 
 - `uvicorn app:app --reload`, then open http://localhost:8000. If a change to a `.py` file does not show, restart it.
-- `/` explains the product. `/dashboard` is where everything stands, and where signing in and the demo lead. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps.
+- `/` explains the product. `/dashboard` is where everything stands, and where signing in and the demo lead. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps, `/tests` is test calls.
 - Until someone signs in, every screen shows a made-up factory. `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
 - `.env.example` lists every setting. Without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
 - `python listen.py` runs real voice notes from `recordings/` through Sarvam and prints what the owner would see. It needs only `SARVAM_API_KEY`.
@@ -33,6 +33,10 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **Problems told late** keep the time the work stopped. People whose step is due by tomorrow, or behind, are asked once a day without waiting for the owner.
 - **Late** is plain arithmetic: the pace so far against the due date. Name the first late step, because the ones after it only wait.
 - **Two counts clash** only if both are equally fresh. An older count is out of date, not wrong.
+- **A manager hears first,** if the person has one and we can write to them. The owner hears two hours later if it is still open, and at once for danger (`today.with_manager`). No manager, or one out of reach, means the owner hears at once.
+- **Every date given for a promise is kept,** with the reason. The second time we ask, we are firmer (`today.nudge`): other people are waiting, and who hears next. Never angry, never a threat.
+- **The owner can decide** what to do about a problem. The person is told if we can write to them, and it is checked two hours later like a promise.
+- **A problem stays open** until someone clearly says it is solved. An unclear answer does not close it.
 - `judge.py` turns a finished call into a status. "Fine" has to be earned, and a hint of danger or a temporary fix is never fine.
 - `intake.py` turns what someone said into a saved answer, a new count and a reply. WhatsApp and `listen.py` use it, and calls must too. Replies are built from what was saved, then translated.
 - `sarvam.py` is the only file that talks to Sarvam. It drops any number, name or time the words do not support.
@@ -42,6 +46,16 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - `templates/_parts.html` draws the screens for the app and the landing page, so the landing page always shows the real ones.
 - `demo.py` plays the sample from the visitor's cookie. It stores nothing. Never present it as a test result.
 - **One dark button per screen**, on the first thing that needs the owner. **Numbers in headlines are words**, because the headline font's "1" reads as an "l".
+
+## Test calls
+
+- `trial.py` has eleven cases for a friend to act out, each with what must happen and a check for it. Read the conversation as well as the result: on 26 Dec all ten browser cases passed while two behaved badly, so make a check stricter when you see that.
+- Every test is its own small database in `data/tests/`, with a made-up workshop. It never touches the owner's factory.
+- **In the browser:** our own loop. The page records one answer, `intake.take` handles it as on WhatsApp, and Bulbul speaks the reply. It needs only `SARVAM_API_KEY`. A link needs https on any device but this one, or the browser refuses the microphone.
+- **On a phone:** `sarvam.ring` places the call and Sarvam's agent talks, following `agent/prompt.md`. `sarvam.outcome` asks for the result while the Test calls screen is open, so no public address or webhook is needed. `intake.take` then reads the whole call.
+- Only the `OWNER_KEY` account and emails in `CALL_ACCOUNTS` may make tests, up to 40 a day. The agent's text and the variables in `trial.ring` must match; a test checks it.
+- A no said in a test phone call holds for every later test, even after it is deleted.
+- Real rounds do not ring phones yet. Only the Test calls screen does.
 
 ## WhatsApp
 
@@ -127,6 +141,7 @@ Compose the spoken summary from a template, so it can only say what the database
 - **An unknown interaction returns 200 with an empty list.** Treat empty as "not ready yet".
 - **Do Not Disturb numbers can fail** with a TRAI NDNC reason. Show `failure_reason`; it is not a no-answer.
 - **The web SDK is `@sarvam/voice-agents-sdk`.** `sarvam-conv-ai-sdk` is its old name. Our proxy needs one route, `GET {baseUrl}orgs/{org}/workspaces/{ws}/apps/{app}/url`; audio then goes straight to Sarvam.
+- **List answers are kept for a minute,** even empty ones. `sarvam.outcome` changes the end time in each request, so it always gets a new one.
 - **Calls run committed agent versions only.** Commit after each prompt change and update `SARVAM_APP_VERSION`.
 - **Times come back as spoken.** Asked for HH:MM, `sarvam-105b-conversations` wrote "10 o'clock". `clock_time` reads both.
 - **The English can change a number.** 4800 in Hindi came back as 4820 in English, so a count must be in the worker's own words.

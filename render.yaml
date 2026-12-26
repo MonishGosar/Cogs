@@ -28,6 +28,23 @@ services:
         sync: false
       - key: SARVAM_API_KEY
         sync: false
+      # Test calls. CALL_ACCOUNTS names who may make them. The SARVAM_ ones are needed only to ring real phones.
+      - key: CALL_ACCOUNTS
+        sync: false
+      - key: SARVAM_CALLS_KEY
+        sync: false
+      - key: SARVAM_ORG_ID
+        sync: false
+      - key: SARVAM_WORKSPACE_ID
+        sync: false
+      - key: SARVAM_APP_ID
+        sync: false
+      - key: SARVAM_APP_VERSION
+        sync: false
+      - key: SARVAM_CONNECTION_ID
+        sync: false
+      - key: SARVAM_AGENT_NUMBER
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

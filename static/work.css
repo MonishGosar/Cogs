@@ -104,3 +104,32 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
   .teams { columns: 2; column-gap: 3rem; }
   .teams .group { break-inside: avoid; }
 }
+
+/* Test calls, and the page where a friend talks. */
+.tests .lead { max-width: 44rem; margin-bottom: 1.5rem; }
+.ways { margin-top: 1rem; padding: 0 0 .5rem; }
+.ways legend { padding-bottom: 0; }
+#phone input[type=tel] { max-width: 20rem; }
+#new .button { max-width: 16rem; margin-top: .75rem; }
+#new + .aside { margin-top: 1rem; }
+.facts { display: grid; gap: .625rem; padding-bottom: .5rem; }
+.facts dt { color: var(--muted); font-weight: 400; }
+.facts dd { margin: 0; }
+.one .do { margin-block: 0 .75rem; }
+.said-so-far { display: grid; gap: .75rem; padding-bottom: .75rem; }
+.said-so-far b, .said-so-far span, .said-so-far small { display: block; }
+.said-so-far b { color: var(--muted); font-weight: 500; }
+.said-so-far small { color: var(--muted); font-size: .9375rem; }
+.steps-to { display: grid; gap: .5rem; padding-left: 1.25rem; list-style: decimal; overflow-wrap: anywhere; }
+.talking { display: grid; justify-items: start; gap: 1.25rem; max-width: 40rem; margin-inline: 0; }
+.talking .card { width: 100%; }
+.talking .button { max-width: 20rem; }
+.decide { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-bottom: .75rem; }
+.decide input { flex: 1 1 16rem; }
+.decide .button { width: auto; }
+.chart { padding-left: 1.25rem; border-left: 2px solid var(--line); }
+.chart li { padding-block: .375rem; }
+
+@media (min-width: 56rem) {
+  .facts > div { display: grid; grid-template-columns: 11rem 1fr; }
+}

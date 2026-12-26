@@ -70,7 +70,7 @@
           </article>
         </div>
         <h3>3. It tells you what needs you</h3>
-        <p>You hear about it when a promise slips to another day, when nobody will own a problem, or when it's dangerous.</p>
+        <p>You hear about it when a promise slips to another day, when nobody will own a problem, or when it's dangerous. If the person has a manager, the manager hears first.</p>
       </li>
     </ol>
   </section>
@@ -85,6 +85,7 @@
         ("team", "Who answers for each step, and in which language."),
         ("steps", "The stages your work goes through."),
         ("apps", "WhatsApp, Google Drive, Gmail, Outlook and Notion."),
+        ("tests", "The cases a friend can act out, to check that " ~ brand ~ " understands a real voice."),
       ) %}
       <li class="row"><a href="/sample/jewellery?view={{ key }}"><b>{{ screens[key] }}</b></a> <span class="said">{{ text }}</span></li>
       {% endfor %}
@@ -96,7 +97,7 @@
     <div class="questions">
       {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
-        ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers are built and waiting for their first real test. Phone calls come next."),
+        ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers and phone calls are built, but both are still waiting for their first real test. Until then, people can talk to it in the browser."),
         ("What if people always say it's fine?", "Then it asks for the number. Each question starts with the last count and the date that step must finish. If the count hasn't moved, or the step is behind its date, " ~ brand ~ " asks what is holding it up. After two answers without a reason, it tells you."),
         ("What if someone reports a problem hours later?", "They can send a voice note the moment work stops. If they tell us later, " ~ brand ~ " asks when it stopped, and you see that time. It also asks by itself when a step is due by tomorrow or already behind."),
         ("Does it work for a large company?", "Yes, if the work passes through teams. Each step can be a department, such as purchase, drawing approval or dispatch, with one person who answers and its own date."),

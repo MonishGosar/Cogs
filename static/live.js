@@ -130,6 +130,7 @@ document.addEventListener("submit", async (event) => {
       body: JSON.stringify(Object.fromEntries(new FormData(form))),
     });
     if (answer.ok) {
+      if (form.dataset.keep) { document.activeElement.blur(); const { message: news } = await answer.json(); await refresh(); toast(news); return; }
       if (form.closest("#mail")) { form.remove(); refresh(); } else location.reload();
       return;
     }

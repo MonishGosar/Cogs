@@ -170,7 +170,7 @@ def test_a_promise_after_the_steps_own_date_reaches_the_owner():
 
 def test_the_question_starts_with_the_facts():
     asked = today.question("Cutting", order(Cutting=(600, MON, NOW)), {"Cutting": 1}, NOW)
-    assert asked.startswith("1,000 shirts: the last count at Cutting is 600. Cutting must finish tomorrow. How many are done at Cutting")
+    assert asked.startswith("1,000 shirts: the last count at Cutting is 600. Cutting must finish tomorrow. How many shirts are done at Cutting")
     assert "there is no count from Packing yet" in today.question("Packing", order(), {}, NOW)
 
 
