@@ -4,6 +4,7 @@ services:
   - type: web
     name: atka
     runtime: python
+    plan: 0.5c-512mb  # the smallest paid one; a disk needs a paid plan
     region: singapore
     buildCommand: pip install -r requirements.txt
     # One process only: it watches WhatsApp, and a second one would answer everyone twice.
@@ -24,39 +25,11 @@ services:
         value: /var/data
       - key: ATKA_DB
         value: /var/data/atka.db
+      # Render asks for these two when you set it up. OWNER_KEY is any long random text: it is your way in without Google.
       - key: OWNER_KEY
         sync: false
       - key: SARVAM_API_KEY
         sync: false
-      # Shown on the privacy page and the terms. Google asks for both pages before an app is published.
-      - key: CONTACT_EMAIL
-        sync: false
-      # Test calls. CALL_ACCOUNTS names who may make them. The SARVAM_ ones are needed only to ring real phones.
-      - key: CALL_ACCOUNTS
-        sync: false
-      - key: SARVAM_CALLS_KEY
-        sync: false
-      - key: SARVAM_ORG_ID
-        sync: false
-      - key: SARVAM_WORKSPACE_ID
-        sync: false
-      - key: SARVAM_APP_ID
-        sync: false
-      - key: SARVAM_APP_VERSION
-        sync: false
-      - key: SARVAM_CONNECTION_ID
-        sync: false
-      - key: SARVAM_AGENT_NUMBER
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: TWILIO_ACCOUNT_SID
-        sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: WHATSAPP_JOIN
-        sync: false
-      - key: WHATSAPP_OWNER
-        sync: false
+      # Add the rest later on the service's Environment page, when you need them. .env.example explains each one:
+      # GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, CONTACT_EMAIL, CALL_ACCOUNTS, the TWILIO_ and WHATSAPP_ ones, and the
+      # SARVAM_ ones for ringing phones. Render asks only once, so listing them here would only make setup longer.
