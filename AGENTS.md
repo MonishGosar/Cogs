@@ -13,6 +13,8 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - One milestone at a time (M0 to M6, plan section 10). Finish it, say how to check it, commit, then wait for Monish.
 - Reach for the least code: no code, then existing code, then a platform feature, then new code. Ask before adding a dependency outside plan section 6.
 - Explain in simple words, the deciding point first.
+- Commits name Monish only. Add no co-author or "generated with" lines, in commits or pull requests.
+- `README.md` stays short, and its status table stays true. Its pictures are in `docs/`; take them again when a screen changes.
 - Report test results exactly as they came out, including when the follow-up question does not help.
 
 ## Run it
