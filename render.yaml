@@ -10,7 +10,8 @@ services:
     region: singapore  # the same place as the Neon database
     buildCommand: pip install -r requirements.txt
     # One process only: it watches WhatsApp and copies the data, and a second one would do both twice.
-    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    # No access log: the owner's private link and the test links would be written into it.
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --no-access-log
     healthCheckPath: /
     domains:
       - atka.monish.co.in

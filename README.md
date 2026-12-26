@@ -4,6 +4,8 @@
 
 Built with [Sarvam](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, December 2026.
 
+**Open it: [atka-mc2a.onrender.com](https://atka-mc2a.onrender.com).** It runs on a free server that sleeps, so the first visit can take a minute.
+
 ![The landing page, with an example call in Hindi between Atka and Rafiq in blow moulding](docs/landing.png)
 
 ## The problem
