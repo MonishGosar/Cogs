@@ -15,6 +15,6 @@
   <p>Google sign-in isn't set up on this server yet.</p>
   {% if here %}<p>Is this your own computer? Set OWNER_KEY in the .env file, restart the app, and open {{ request.base_url }}owner/ followed by that key.</p>{% endif %}
   {% endif %}
-  <p><a href="/sample/jewellery">Open the demo without signing in</a></p>
+  <p><a href="/sample/{{ first }}">Open the demo without signing in</a></p>
 </main>
 {% endblock %}

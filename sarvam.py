@@ -20,7 +20,8 @@ VOICES = {"Hindi": "kavya_hi_conversational", "Marathi": "ishita_mr_conversation
           "English": "roopa_en_conversational"}
 # Shop-floor words to listen for. One fixed list for every recording, so it never gives an answer away.
 WORDS = ["casting", "polishing", "plating", "stone setting", "packing", "furnace", "billet", "rolling", "bearing",
-         "shear", "dispatch", "chemical", "maal", "piece", "tonne", "lathe", "milling", "grinding"]
+         "shear", "dispatch", "chemical", "maal", "piece", "tonne", "lathe", "milling", "grinding",
+         "mould", "blow moulding", "preform", "masterbatch", "trimming", "leak test", "label"]
 
 
 class Trouble(Exception):

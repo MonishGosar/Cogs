@@ -8,7 +8,7 @@ import demo
 ALL = pytest.mark.parametrize("business", demo.BUSINESSES)
 
 
-def build(second=None, business=demo.FIRST, **more):
+def build(second=None, business="jewellery", **more):
     return demo.build(1000 + (second or 0), business, started=None if second is None else 1000, **more)
 
 
@@ -62,6 +62,8 @@ def test_visitors_do_not_affect_each_other(visitor):
     from fastapi.testclient import TestClient
     from app import app
     other = TestClient(app)
+    for person in (visitor, other):
+        person.get("/sample/jewellery")
     visitor.post("/api/calls/3/sorted", json={"value": True})
     assert "One thing needs you." not in visitor.get("/today").text
     assert "One thing needs you." in other.get("/today").text
@@ -70,6 +72,7 @@ def test_visitors_do_not_affect_each_other(visitor):
 
 
 def test_skipping_ahead_checks_the_promises(visitor):
+    visitor.get("/sample/jewellery")
     assert "Checking at 1:15 pm" in visitor.get("/today").text
     visitor.post("/api/later")
     assert "Calling two people." in visitor.get("/today").text
@@ -89,6 +92,15 @@ def test_bad_cookies_do_not_break_the_page(visitor, value):
     visitor.cookies.update({"session": value, "owner": value, "asking": value, "demo_started": value, "demo_later": value, "demo_sorted": value, "business": value})
     for page in PAGES:
         assert visitor.get(page).status_code == 200
+
+
+def test_the_moulding_plant_tells_one_true_story():
+    view = build(None, "moulding")
+    assert view["needs"][0]["why"] == "Prakash said 2 pm, and now says tomorrow, 11 am."
+    assert view["needs"][0]["dates"] == "Reason: a new pipe has to come."
+    assert view["orders"][0]["late_step"] == "Blow moulding" and not view["orders"][1]["late"]
+    for second in range(40):  # the counts never contradict each other, at any moment
+        assert not any(o["clash"] for o in build(second, "moulding")["orders"] + demo.build(1000 + second, "moulding", later=1000)["orders"])
 
 
 PAGES = ("/", "/dashboard", "/today", "/orders", "/team", "/steps", "/apps", "/sign-in")

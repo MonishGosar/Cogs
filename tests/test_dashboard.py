@@ -13,21 +13,21 @@ def numbers(view):
 
 
 def test_the_counts_agree_with_the_other_screens():
-    view = demo.build(0)
+    view = demo.build(0, "jewellery")
     assert numbers(view) == {"Needs you": (1, ""), "Being followed up": (2, ""), "May be late": (1, "of 2 orders"), "Have answered": (4, "of 5 people")}
     assert len(view["needs"]) == 1 and len(view["following"]) == 2
 
 
 def test_an_order_names_every_step_that_is_stuck():
-    assert [order["stopped"] for order in demo.build(0)["orders"]] == ["Plating and Packing", ""]
+    assert [order["stopped"] for order in demo.build(0, "jewellery")["orders"]] == ["Plating and Packing", ""]
 
 
 def test_calling_someone_to_confirm_does_not_add_a_person():
-    assert {numbers(demo.build(1000 + second, started=1000))["Have answered"][1] for second in range(60)} == {"of 5 people"}
+    assert {numbers(demo.build(1000 + second, "jewellery", started=1000))["Have answered"][1] for second in range(60)} == {"of 5 people"}
 
 
 def test_nobody_has_answered_when_a_round_starts():
-    assert numbers(demo.build(1000, started=1000))["Have answered"] == (0, "of 5 people")
+    assert numbers(demo.build(1000, "jewellery", started=1000))["Have answered"] == (0, "of 5 people")
 
 
 def test_setting_up_ends_when_everything_is_there():
@@ -58,8 +58,8 @@ def test_every_screen_has_the_menu_and_a_way_home(visitor, owner, screen):
 def test_the_landing_page_opens_every_screen_of_the_demo(visitor):
     page = visitor.get("/").text
     for key in SCREENS:
-        assert f'href="/sample/jewellery?view={key}"' in page
-        assert visitor.get(f"/sample/jewellery?view={key}", follow_redirects=False).headers["location"] == f"/{key}"
+        assert f'href="/sample/{demo.FIRST}?view={key}"' in page
+        assert visitor.get(f"/sample/{demo.FIRST}?view={key}", follow_redirects=False).headers["location"] == f"/{key}"
 
 
 def test_an_owner_is_not_told_to_sign_in_again(visitor, owner):

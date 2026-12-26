@@ -41,7 +41,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, languages=db.LANGUAGES,
-                             businesses=demo.BUSINESSES)
+                             businesses=demo.BUSINESSES, first=demo.FIRST)
 
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
 CANNOT_CALL = "Phone calls and WhatsApp aren't set up yet."

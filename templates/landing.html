@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% import "_parts.html" as parts %}
-{% set about = brand ~ " asks your factory team by phone or WhatsApp, remembers what each person promised, and checks that it got done. You step in only when it can't settle something." %}
-{% block title %}{{ brand }}: follow up on factory orders{% endblock %}
+{% set about = brand ~ " does your process coordinator's job. It asks each department how far the work is, keeps every date, and checks that promises are kept. You step in only when it can't settle something." %}
+{% block title %}{{ brand }}: an AI process coordinator for factories{% endblock %}
 {% block head %}
 <meta name="description" content="{{ about }}">
-<meta property="og:title" content="{{ brand }} follows up on your factory orders until the work is done">
+<meta property="og:title" content="{{ brand }} does your process coordinator's job">
 <meta property="og:description" content="{{ about }}">
 <link rel="stylesheet" href="/static/landing.css">
 {% endblock %}
-{% set order = samples.jewellery.orders | first %}
-{% set need = samples.jewellery.needs | first %}
+{% set order = samples[first].orders | first %}
+{% set need = samples[first].needs | first %}
 
 {% block body %}
 <header class="sky" style="--heat: 0">
@@ -21,11 +21,11 @@
       <a href="/mine">{{ "My factory" if known else "Sign in" }}</a>
     </nav>
     <div class="intro">
-      <h1>{{ brand }} follows up on your factory orders until the work is done.</h1>
-      <p class="lead">It asks your supervisors and outside workshops by phone or WhatsApp, in their own language. It remembers what each person promised and checks again on time. You step in only when it can't settle something.</p>
+      <h1>{{ brand }} does your process coordinator's job.</h1>
+      <p class="lead">It asks each department how far the order is, in their own language. It notes who promised what and by when, checks at that time, and tells the manager when a date slips. You step in only when it can't settle something.</p>
       {% if known %}<a class="button" href="/mine">Open my factory</a>
-      <a class="quiet" href="/sample/jewellery">Try the demo</a>
-      {% else %}<a class="button" href="/sample/jewellery">Try the demo</a>{% endif %}
+      <a class="quiet" href="/sample/{{ first }}">Try the demo</a>
+      {% else %}<a class="button" href="/sample/{{ first }}">Try the demo</a>{% endif %}
       <p class="aside">The demo factory is made up. Phone calls aren't live yet.</p>
     </div>
   </div>
@@ -46,9 +46,9 @@
       <li>
         <div class="shot" inert>
           <dl class="call">
-            <div><dt>{{ brand }}</dt><dd><span lang="hi">आज प्लेटिंग में कितने पीस हुए?</span> How many pieces are plated today?</dd></div>
-            <div><dt>Ramesh, Plating</dt><dd><span lang="hi">350 हुए हैं, केमिकल खत्म हो गया है।</span> 350 are done. The chemical has run out.</dd></div>
-            <div><dt>{{ brand }}</dt><dd><span lang="hi">केमिकल कौन ला रहा है, और कब तक?</span> Who is bringing it, and by when?</dd></div>
+            <div><dt>{{ brand }}</dt><dd><span lang="hi">अब तक कुल कितने कैन बने?</span> How many cans are made so far?</dd></div>
+            <div><dt>Rafiq, Blow moulding</dt><dd><span lang="hi">5,200 बने हैं, मोल्ड 2 का पानी बंद है।</span> 5,200 are made. The water to Mould 2 has stopped.</dd></div>
+            <div><dt>{{ brand }}</dt><dd><span lang="hi">इसे कौन ठीक करेगा, और कब तक?</span> Who will fix it, and by when?</dd></div>
           </dl>
         </div>
         <h3>1. It asks each step</h3>
@@ -56,7 +56,7 @@
       </li>
       <li>
         <div class="shot" inert>
-          <ul class="rows">{% for item in samples.jewellery.following %}<li class="chase"><b>{{ item.title }}</b> <span>{{ item.text }}</span> <span class="next">{{ item.next }}</span></li>{% endfor %}</ul>
+          <ul class="rows">{% for item in samples[first].following %}<li class="chase"><b>{{ item.title }}</b> <span>{{ item.text }}</span> <span class="next">{{ item.next }}</span></li>{% endfor %}</ul>
         </div>
         <h3>2. It checks every promise</h3>
         <p>If someone says 1 pm, it checks at 1:15 pm. If they don't answer, it calls again.</p>
@@ -87,7 +87,7 @@
         ("apps", "WhatsApp, Google Drive, Gmail, Outlook and Notion."),
         ("tests", "The cases a friend can act out, to check that " ~ brand ~ " understands a real voice."),
       ) %}
-      <li class="row"><a href="/sample/jewellery?view={{ key }}"><b>{{ screens[key] }}</b></a> <span class="said">{{ text }}</span></li>
+      <li class="row"><a href="/sample/{{ first }}?view={{ key }}"><b>{{ screens[key] }}</b></a> <span class="said">{{ text }}</span></li>
       {% endfor %}
     </ul>
   </section>
@@ -98,11 +98,12 @@
       {# Keep the first answer true. Change it when M2 places a real call. #}
       {% for question, answer in (
         ("Can I use it in my factory today?", "Not yet. You can try the demo and see how setup works. WhatsApp answers and phone calls are built, but both are still waiting for their first real test. Until then, people can talk to it in the browser."),
+        ("Does it replace my process coordinator?", "It takes over the daily follow-up: asking each department, noting dates, reminding people, checking promises and reporting delays. It can't walk to a machine, check quality or settle an argument, so those stay with your supervisors. If you do the follow-up yourself today, it takes that off you."),
         ("What if people always say it's fine?", "Then it asks for the number. Each question starts with the last count and the date that step must finish. If the count hasn't moved, or the step is behind its date, " ~ brand ~ " asks what is holding it up. After two answers without a reason, it tells you."),
         ("What if someone reports a problem hours later?", "They can send a voice note the moment work stops. If they tell us later, " ~ brand ~ " asks when it stopped, and you see that time. It also asks by itself when a step is due by tomorrow or already behind."),
         ("Does it work for a large company?", "Yes, if the work passes through teams. Each step can be a department, such as purchase, drawing approval or dispatch, with one person who answers and its own date."),
         ("Do I have to add every worker?", "No. Add one person for each step, like the supervisor or the outside workshop. That also keeps calls few and cheap."),
-        ("How does it know an order may be late?", "It uses the pace so far. If 3,000 of 5,000 pieces took four days, it works out when the rest will finish and compares that with your due date."),
+        ("How does it know an order may be late?", "It uses the pace so far. If 5,200 of 10,000 cans took four days, it works out when the rest will finish and compares that with your due date."),
         ("What if it hears a number wrong?", "It compares each count with the step before. If they can't both be true, it asks both people again. You can also correct any count yourself."),
         ("Who gets a call, and when?", "Only people who have agreed, between 9 am and 8 pm. Anyone can ask it to stop. Night shifts aren't covered yet."),
         ("Does it track my workers?", "No. It asks about the order. It keeps no attendance, location or scores."),

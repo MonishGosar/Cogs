@@ -1,6 +1,6 @@
 # Atka?
 
-A follow-up assistant for small factories. It asks the person who answers for each step of an order, by WhatsApp or phone, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
+An AI that does a process coordinator's job in a factory. It asks the person who answers for each step of an order, by WhatsApp or phone, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
 
 Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on 30 Dec 2026, so 29 Dec is the last full day.
 
@@ -19,7 +19,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 - `uvicorn app:app --reload`, then open http://localhost:8000. If a change to a `.py` file does not show, restart it.
 - `/` explains the product. `/dashboard` is where everything stands, and where signing in and the demo lead. `/today` is what needs the owner, `/orders` is how far each order is, `/team` is the people, `/steps` is how work runs, `/apps` is connected apps, `/tests` is test calls.
-- Until someone signs in, every screen shows a made-up factory. `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
+- Until someone signs in, every screen shows a made-up factory. The first one is a blow moulding plant (`demo.FIRST`); `/sample/jewellery` and `/sample/steel` switch it; `/mine` goes back.
 - `.env.example` lists every setting. Without Google keys, set `OWNER_KEY` and open `/owner/<that key>` once.
 - `python listen.py` runs real voice notes from `recordings/` through Sarvam and prints what the owner would see. It needs only `SARVAM_API_KEY`.
 - `pytest` before every commit.
@@ -100,6 +100,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - The app and the landing page are in plain English. Calls and the worker's quotes stay in the worker's language, with English under the quote.
 - Use shop-floor words: stand, shear, fitter, dispatch. Sample details must make sense to someone who runs such a plant.
 - Say what the product does, literally, and put the screen next to the sentence. No storytelling lines or clever phrases. Monish rejected "The belt snapped at eleven. You found out at seven."
+- We say it "does your process coordinator's job", because that is a real job title in Indian factories. Say what it takes over (asking, dates, reminders, reporting delays) and what stays with people (going to the machine, quality, arguments). Never say this to the workers it calls.
 - Landing copy follows Monish's content-writer skill: one idea per sentence, no em dashes, nothing that needs a second read.
 - The first question on the landing page says whether real calls work. Update it in the same commit that changes the answer (M2 calls, M4 test results).
 - The product name is `brand` in `app.py`, because it may still change.

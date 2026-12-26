@@ -165,6 +165,14 @@ def dates_given(promise, now):
     return "Dates given: " + ", then ".join(when(d["by"], now) + (f" ({d['why'].rstrip('.')})" if d["why"] else "") for d in dates) + "."
 
 
+def date_note(promise, now):
+    """What the owner's card adds. After one change it already names both dates, so only the reason is new."""
+    dates = (promise or {}).get("dates") or []
+    if len(dates) == 2:
+        return f"Reason: {dates[1]['why'].rstrip('.')}." if dates[1]["why"] else ""
+    return dates_given(promise, now)
+
+
 def nudge(item, ask, boss):
     """What we write when we check again. It gets firmer the second time, says who hears next, and never blames."""
     if item.get("decided_at"):
@@ -318,7 +326,7 @@ def build(orders, items, now, sample, steps=(), flow=True, leads=None):
             promised = (item.get("promise") or {}).get("who") or item["name"]  # whoever holds the answer
             view["needs"].append({**item, "why": reason, "order_line": order_line(card), "late": card["late"] if late_here else None,
                                   "stopped": f"Stopped since {when(item['since'], now)}." if item.get("since") else "",
-                                  "dates": dates_given(item.get("promise"), now), "call": promised, "phone": phones.get(promised)})
+                                  "dates": date_note(item.get("promise"), now), "call": promised, "phone": phones.get(promised)})
         elif item["look"] in ("stuck", "unclear", "no_answer", "failed", "asked"):
             view["following"].append({**item, **follow_up(item, now), "next_at": next_call(item)})
         else:

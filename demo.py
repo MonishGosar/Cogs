@@ -28,6 +28,49 @@ NOW, LATER = at(12, 30), at(13, 15)
 # A call with "after" is one the AI decides to make because of an earlier answer; it changes that answer.
 # "later" is what the AI hears when it checks again at 1:15 pm.
 BUSINESSES = {
+    "moulding": {
+        "name": "Blow moulding plant",
+        "steps": ["Material mixing", "Blow moulding", "Trimming", "Leak testing", "Labelling", "Dispatch"],
+        "flow": True,
+        "leads": {"Material mixing": 3, "Blow moulding": 2, "Trimming": 1, "Leak testing": 1},
+        "orders": [
+            {"id": 1, "what": "five-litre cans", "target": 10000, "due": date(2026, 12, 28), "value": 450000, "counts": {
+                "Material mixing": since(6500), "Blow moulding": since(4700), "Trimming": since(4500),
+                "Leak testing": since(4400), "Labelling": since(4200), "Dispatch": since(3000, 22)}},
+            {"id": 2, "what": "one-litre bottles", "target": 2000, "due": date(2026, 12, 31), "value": None, "counts": {
+                "Material mixing": since(2000, 23)}},
+        ],
+        "others": [{"id": 7, "name": "Prakash", "task": "Tool room", "language": "Hindi"}],
+        "calls": [
+            {"id": 1, "name": "Dinesh", "step": "Material mixing", "language": "Hindi", "seconds": 5,
+             "status": "fine", "text": "Material for 8,000 cans is mixed.", "done": 8000},
+            {"id": 2, "name": "Rafiq", "step": "Blow moulding", "language": "Hindi", "seconds": 8, "done": 5200,
+             "status": "stuck", "text": "The cooling water to Mould 2 is blocked.", "since": at(10),
+             "promise": {"what": "Cooling water to Mould 2", "who": "Prakash", "by": at(14)},
+             "quote": "5,200 बने हैं, मोल्ड 2 का पानी बंद है", "quote_lang": "hi", "quote_en": "5,200 are made. The water to Mould 2 has stopped.",
+             "told": ["5,200 are moulded. The cooling water to Mould 2 stopped at 10 am.", "Prakash is fixing it by 2 pm."]},
+            {"id": 3, "name": "Sunita", "step": "Trimming", "language": "Marathi", "seconds": 6,
+             "status": "fine", "text": "5,000 are trimmed.", "done": 5000},
+            {"id": 4, "name": "Joseph", "step": "Leak testing", "language": "English", "seconds": 7, "done": 4700,
+             "status": "stuck", "text": "Some cans leak at the bottom seam.",
+             "promise": {"what": "Leaks at the bottom seam", "who": "Joseph", "by": at(13)},
+             "told": ["4,700 have passed. Some cans leak at the bottom seam.", "Joseph is getting the machine set again by 1 pm."]},
+            {"id": 5, "name": "Hetal", "step": "Labelling", "language": "Gujarati", "seconds": 7, "status": "no_answer"},
+            {"id": 6, "name": "Imtiaz", "step": "Dispatch", "language": "Hindi", "seconds": 5,
+             "status": "fine", "text": "4,000 have gone.", "done": 4000},
+            {"id": 7, "name": "Prakash", "after": 2, "language": "Hindi", "seconds": 7, "changes": {
+                "promise": {"what": "Cooling water to Mould 2", "who": "Prakash", "by": at(11, day=25), "was": at(14), "moved": 1,
+                            "dates": [{"by": at(14), "why": ""}, {"by": at(11, day=25), "why": "a new pipe has to come"}]},
+                "quote": "नया पाइप मँगाया है, कल सुबह ग्यारह बजे तक हो जाएगा", "quote_lang": "hi", "quote_en": "I have ordered a new pipe. It will be done by 11 tomorrow morning.",
+                "told": ["Called Prakash to confirm. A new pipe has to come, so he now says tomorrow, 11 am."]}},
+        ],
+        "later": [
+            {"id": 4, "seconds": 5, "status": "fine", "text": "The leaks have stopped. 4,850 have passed.", "done": 4850,
+             "told": ["Checked again. The machine is set, the leaks have stopped, and 4,850 have passed."]},
+            {"id": 5, "seconds": 7, "status": "fine", "text": "4,600 are labelled.", "done": 4600,
+             "told": ["Called again. 4,600 are labelled."]},
+        ],
+    },
     "jewellery": {
         "name": "Jewellery workshop",
         "steps": ["Casting", "Polishing", "Plating", "Stone setting", "Packing"],
@@ -105,7 +148,7 @@ BUSINESSES = {
         ],
     },
 }
-FIRST = "jewellery"
+FIRST = "moulding"
 
 
 def people(business=FIRST):

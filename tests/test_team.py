@@ -183,7 +183,7 @@ def test_strangers_see_only_the_sample_and_change_nothing(owner, visitor):
     person = team()["Asha"]["id"]
     for page in ("/", "/today", "/orders", "/team", "/steps"):
         assert "Asha</b>" not in visitor.get(page).text or page == "/"
-    assert "Call Suresh" in visitor.get("/today").text
+    assert "Call Prakash" in visitor.get("/today").text
     assert add(visitor, {"phone": "9123456780"}).status_code == 403
     assert steps(visitor, "Mine").status_code == 403
     assert visitor.put(f"/api/people/{person}", json=ASHA).status_code == 403
@@ -212,13 +212,13 @@ def test_the_owner_can_open_a_sample_and_come_back(owner):
 def test_wrong_owner_key(visitor):
     assert visitor.get("/owner/guess", follow_redirects=False).status_code == 404
     visitor.cookies.set("owner", "guess")
-    assert "Call Suresh" in visitor.get("/today").text
+    assert "Call Prakash" in visitor.get("/today").text
 
 
 def test_without_an_owner_key_nobody_is_the_owner(visitor, monkeypatch):
     monkeypatch.setenv("OWNER_KEY", "")
     assert visitor.get("/owner/", follow_redirects=False).status_code == 404
-    assert "Call Suresh" in visitor.get("/today").text
+    assert "Call Prakash" in visitor.get("/today").text
 
 
 def test_names_are_escaped(owner):
