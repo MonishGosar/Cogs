@@ -227,6 +227,48 @@ def slipping(order, step, leads, now):
     return behind(step, done, order, due, ends, today)
 
 
+# --- The whole picture ----------------------------------------------------
+
+JUMP = 3  # times the usual day's work, before we ask if a count is right
+
+
+def names(step, said):
+    """Whether these words speak about that step. "Mixing" is enough for "Material mixing"."""
+    said = said.casefold()
+    return any(len(word) > 4 and word in said for word in step.casefold().split())
+
+
+def against(order, step, done, stuck, said, steps, flow, items, now):
+    """What the rest of the factory says that doesn't fit with this answer, as (fact, question). None if it all fits.
+
+    One person can be wrong, mistaken or misheard. The people before and after them, and their own past pace, know more.
+    It only ever states what others reported. It never says that anyone lied.
+
+    done: the new total, or None. stuck: whether they reported a problem. said: their words, in both languages.
+    """
+    if step not in steps:
+        return None
+    place, today = steps.index(step), now.date()
+    before = steps[place - 1] if flow and place else None
+    ahead, own = order["counts"].get(before), order["counts"].get(step)
+    fresh = ahead and ahead["at"].date() == today  # an older count is out of date, not wrong
+    if done is not None and fresh and done > ahead["done"]:
+        return f"{before} has finished only {count(ahead['done'])}.", "Which count is right?"
+    here = done if done is not None else own["done"] if own else 0
+    if stuck and fresh and ahead["done"] > here and names(before, said):
+        return f"{before} has finished {count(ahead['done'])}, and {count(here)} are done at {step}.", "What exactly is missing?"
+    if not stuck:
+        for item in items:
+            if item.get("step") not in (step, "", None) and item.get("status") == "stuck" and not item.get("sorted") and names(step, item["text"]):
+                return f"{item['step']} says: {sentence(item['text'])}", f"What is holding it up at {step}?"
+    if done is not None and own and own["at"].date() < today:
+        days, gap = (own["at"].date() - own["since"]).days + 1, (today - own["at"].date()).days
+        usual, added = own["done"] / days, done - own["done"]
+        if days > 1 and usual and added > JUMP * usual * gap:
+            return f"That is {count(added)} more since the last count. Before, it was about {count(round(usual))} a day.", "Is that right?"
+    return None
+
+
 def question(step, order, leads, now, spoken=False):
     """What we ask. It starts with the last count and the date, so "it is fine" does not answer it.
 
@@ -281,7 +323,7 @@ def clash(line):
     """Two neighbouring steps whose numbers cannot both be true. An older count may only be out of date."""
     for before, after in zip(line, line[1:]):
         if after["done"] > before["done"] and before["at"] and before["at"] >= after["at"]:
-            return {"at": after["at"], "text": f"{after['name']} says {count(after['done'])}, but {before['name']} has finished only "
+            return {"at": after["at"], "steps": (before["name"], after["name"]), "text": f"{after['name']} says {count(after['done'])}, but {before['name']} has finished only "
                                                f"{count(before['done'])}."}
     return None
 
@@ -334,7 +376,7 @@ def build(orders, items, now, sample, steps=(), flow=True, leads=None):
     for card in cards:
         if card["clash"]:
             again = call_time(card["clash"]["at"] + ASK_AGAIN)
-            view["following"].append({"id": f"clash-{card['id']}", "title": "Two counts don't match", "text": card["clash"]["text"],
+            view["following"].append({"id": f"clash-{card['id']}", "title": "Two counts don't match", "text": card["clash"]["text"], "steps": card["clash"]["steps"],
                                       "next": f"Asking both again {at_time(again, now)}", "next_at": again})
     view["needs"].sort(key=lambda item: item["look"] != "urgent")
     view["following"].sort(key=lambda item: item["next_at"])

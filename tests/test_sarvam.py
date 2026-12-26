@@ -193,3 +193,9 @@ def test_the_score_leads_with_the_mistake_that_hurts():
 
 def test_questions_sent_to_prism_are_the_ones_we_judge():
     assert set(judge.YES_NO) == set(CALM)
+
+
+@pytest.mark.parametrize("problem, kept", [("Work stopping.", False), ("Work is not stopping", False), ("Unknown", False), ("Not mentioned", False), ("Is it fixed?", False),
+                                           ("Work stopping due to a power cut", True), ("Unclear drawing from the customer", True), ("No material", True)])
+def test_empty_phrases_are_not_problems_but_real_ones_stay(problem, kept):
+    assert bool(sarvam.check({**FORM, "problem": problem}, SAID, NOW)["problem"]) is kept

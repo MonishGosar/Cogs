@@ -13,8 +13,9 @@ In a small factory, one person spends the day asking "how much is done?" The usu
 ## What Atka does
 
 1. **Asks with the facts in hand.** Each question starts with the last count and the date, so "it's fine" isn't enough.
-2. **Checks every promise.** Someone says 2 pm, so it checks at 2:15 pm. It keeps every date they give, and the reason it moved.
-3. **Tells the right person.** The manager hears first. The owner hears if it's still open two hours later, or at once if someone is in danger.
+2. **Looks at the whole picture.** One answer is checked against the steps before and after it, and against that person's usual pace. If someone says 6,000 are trimmed but only 5,200 are moulded, it asks which count is right.
+3. **Checks every promise.** Someone says 2 pm, so it checks at 2:15 pm. It keeps every date they give, and the reason it moved.
+4. **Tells the right person.** The manager hears first. The owner hears if it's still open two hours later, or at once if someone is in danger.
 
 ![The dashboard: one thing needs the owner, two things are being followed up](docs/dashboard.png)
 
@@ -59,11 +60,11 @@ The models read what was said. Plain Python rules decide what it means for the o
 | Ringing a phone, through Sarvam Voice Agents | Built. No real call yet |
 | Google sign-in | Built. Needs your own Google client ID |
 
-**Test calls** has eleven cases to act out, such as "says it's fine, but the step is late". It shows what should happen beside what Atka understood.
+**Test calls** has thirteen cases to act out, such as "says it's fine, but the step is late". It shows what should happen beside what Atka understood.
 
 ![A finished test: a stop reported hours later, with the time, the name and the promise](docs/test.png)
 
-*This voice was made by a computer, not a worker. We ran the ten browser cases this way, and all ten passed after we fixed two bad replies. That's a check of the code, not proof that it works on a noisy shop floor.*
+*This voice was made by a computer, not a worker. We ran the twelve browser cases this way. All twelve passed, but only after we read the conversations and fixed several poor replies. That's a check of the code, not proof that it works on a noisy shop floor.*
 
 ## Rules it keeps
 

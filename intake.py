@@ -89,6 +89,13 @@ def take(client, person, words, english, now, outside_id=None, talk=None, spoken
         if counted > order["target"]:
             wrong, counted = f"The order is for {today.count(order['target'])} {order['what']}. What is the right total?", None
 
+    # One answer is checked against everyone else's, and against this person's own pace.
+    process = db.get_process()
+    doubt = today.against(order, person["step"], counted, found["status"] == "stuck", f"{words} {english} {found['problem']}", process["steps"],
+                          process["flow"], db.items(now), now) if order and not held and found["status"] != "urgent" else None
+    if doubt and found["status"] == "fine":
+        found["status"] = "unclear"
+
     # "It is fine" is not taken as an answer while the numbers say the step is late or has not moved.
     slip = behind(order, person["step"], counted, now) if found["status"] == "fine" and order and not held else None
     if slip and found["by"]:
@@ -104,7 +111,7 @@ def take(client, person, words, english, now, outside_id=None, talk=None, spoken
     if wrong:
         lines.append(wrong)
     fact = " ".join(filter(None, [sentence(found["problem"]), f"{today.count(counted)} are done." if counted is not None else "",
-                                  "No reason given for the delay." if slip and found["status"] == "unclear" else ""])) or english[:200] or "No words were heard."
+                                  doubt[0] if doubt and doubt[0] not in found["problem"] else "", "No reason given for the delay." if slip and found["status"] == "unclear" else ""])) or english[:200] or "No words were heard."
     if not db.add_answer(person["id"], found["status"], fact, outside_id, order and order["id"], words, english, promise if found["status"] == "stuck" else None, since=since):
         return []  # this message was already saved
     if counted is not None:
@@ -117,10 +124,15 @@ def take(client, person, words, english, now, outside_id=None, talk=None, spoken
     elif found["status"] == "stuck":
         if promise and promise.get("was") and promise["by"].date() > promise["was"].date():
             lines.append(f"The first date was {today.when(promise['was'], now)}. I will tell {boss(person)} that the date has changed.")
+        if doubt and not (before and doubt[0] in before["text"]):  # said once is enough
+            lines.append(" ".join(doubt))
         lines.append(f"{promise['who']} will fix it by {today.when(promise['by'], now)}. We will check then." if promise else
                      f"I still don't know who will fix it, so I will tell {boss(person)}." if before and not old else "Who will fix this, and by when?" + ("" if since else " When did it stop?"))
     elif found["status"] == "unclear" and mine and mine[-1]["status"] == "unclear" and mine[-1]["at"].date() == now.date():
-        lines.append(f"I still don't have a clear answer, so I will tell {boss(person)}. If anything is stopping the work, tell me at any time.")
+        lines.append(f"{doubt[0]} The two don't match, so I will tell {boss(person)}." if doubt else
+                     f"I still don't have a clear answer, so I will tell {boss(person)}. If anything is stopping the work, tell me at any time.")
+    elif doubt:
+        lines.append(" ".join(doubt))
     elif slip:
         lines.append(f"{slip} What is the reason for the delay, and by when will it finish?")
     elif found["status"] == "unclear":

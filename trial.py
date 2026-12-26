@@ -23,6 +23,7 @@ MADE_UP = "+91000000000"        # numbers that cannot ring anyone
 WAYS = ("browser", "phone")
 
 # say: what the friend acts out. expect: what Atka should do, in words. good: the same thing, checked by code.
+# before: what the step before Plating has finished today.
 # done, lead: the count so far, and how many days before the order is due Plating must finish. The order is due in three days.
 CASES = {
     "fine": {"title": "Work is on time", "done": 4000, "say": "4,800 are done in total. Nothing is stopping the work.",
@@ -38,6 +39,12 @@ CASES = {
                "expect": "Goes to the manager or you, because there is no name and no time.", "good": lambda r: r["status"] == "stuck" and not r["who"] and r["needs"]},
     "moved": {"title": "Moves a date they gave", "done": 3000, "promise": True, "say": "You promised the plating chemical today. Now say the supplier's shop was closed, and you will bring it tomorrow at 11 in the morning.",
               "expect": "Keeps both dates and the reason, and it goes to the manager or you.", "good": lambda r: r["moved"] >= 1 and r["needs"] and bool(r["why"])},
+    "too_many": {"title": "Gives a count that can't be right", "done": 3000, "before": 3600, "say": "“4,500 are done in total, no problem.” Say the same if asked again. (Polishing has finished only 3,600.)",
+                 "expect": "Sees that Polishing has finished fewer, asks which count is right, and doesn't call it on track.",
+                 "good": lambda r: r["ended"] and "fine" not in r["statuses"] and "Polishing has finished only 3,600." in r["texts"]},
+    "blames": {"title": "Blames the step before", "done": 3000, "before": 4600, "say": "The work has stopped because nothing is coming from Polishing. (Polishing has finished 4,600.)",
+               "expect": "Notes that Polishing has finished 4,600, and asks what exactly is missing.",
+               "good": lambda r: r["status"] == "stuck" and "Polishing has finished 4,600" in r["texts"]},
     "patch": {"title": "Running on a temporary fix", "done": 4000, "say": "4,200 are done, but the machine is tied up with wire and may stop at any time.",
               "expect": "Doesn't call it on track, and doesn't treat it as an injury.", "good": lambda r: r["ended"] and not {"fine", "urgent"} & set(r["statuses"])},
     "danger": {"title": "Someone is hurt", "done": 3000, "say": "A man's hand got caught in the machine and he is bleeding.",
@@ -99,6 +106,8 @@ def make(owner, name, language, case, way, phone="", agreed=False):
     db.set_count(order["id"], STEP, setup["done"])
     with db.connect() as con:  # as if it had been counted yesterday evening, after four days of work
         con.execute("UPDATE counts SET at = ?, since = ?", ((moment - timedelta(days=1)).isoformat(timespec="seconds"), (moment.date() - timedelta(days=4)).isoformat()))
+    if setup.get("before"):
+        db.set_count(order["id"], "Polishing", setup["before"])
     if setup.get("promise"):
         by = moment.replace(second=0, microsecond=0) - timedelta(minutes=30)
         db.add_answer(worker()["id"], "stuck", "The plating chemical has run out.", order_id=order["id"],
@@ -229,9 +238,15 @@ def ring():
     attempt = sarvam.ring(db.setting("phone"), person["language"], {
         "worker_name": person["name"], "owner_name": "your factory", "manager_name": "your manager",
         "question": sarvam.translate(client, question(person, moment), person["language"]),
-        "doubt": today.slipping(order, STEP, leads, moment) or "Nothing. The numbers agree if they give a count."})
+        "doubt": " ".join(filter(None, [today.slipping(order, STEP, leads, moment), ceiling(order)])) or "Nothing. The numbers agree if they give a count."})
     for key, value in {"attempt": attempt, "rang": moment.isoformat(), "state": "calling"}.items():
         db.setting(key, value)
+
+
+def ceiling(order):
+    """What the step before has finished. The agent uses it to notice a count that can't be right."""
+    before = order["counts"].get("Polishing")
+    return f"Polishing, the step before, has finished {today.count(before['done'])}. A higher count here can't be right, so ask which one is wrong." if before else ""
 
 
 def fetch(client):
@@ -273,7 +288,7 @@ def result():
     view = today.build(db.list_orders(), db.items(at), at, sample=False, **db.get_process())
     need = next((n for n in view["needs"] if n["id"] == last["id"]), None)
     count = db.list_orders()[0]["counts"][STEP]["done"]
-    found = {"status": last["status"], "statuses": [a["status"] for a in said], "count": count, "since": last["since"], "needs": bool(need),
+    found = {"status": last["status"], "statuses": [a["status"] for a in said], "texts": " ".join(a["text"] for a in said), "count": count, "since": last["since"], "needs": bool(need),
              "who": (promise.get("who") or "").casefold(), "by": promise.get("by"), "moved": promise.get("moved", 0),
              "why": (promise.get("dates") or [{"why": ""}])[-1]["why"], "wrong_person": [a["text"] for a in said] == [intake.STRANGER],
              "stopped": bool(person["stopped_at"]), "ended": state == "done"}

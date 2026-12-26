@@ -217,3 +217,42 @@ def test_days_are_said_the_way_people_say_them():
 def test_headline_numbers_are_words():
     words = [today.say(n) for n in range(1, 31)]
     assert (words[0], words[-1], len(set(words))) == ("One", "Thirty", 30)
+
+
+# --- One answer against everyone else's ---
+
+def picture(done=None, stuck=False, said="", ahead=3600, own=3000, items=(), flow=True, days_old=0, step="Plating"):
+    at = NOW - timedelta(days=days_old)
+    order = {"id": 1, "what": "necklaces", "target": 5000, "due": NOW.date() + timedelta(days=5), "counts": {
+        "Polishing": {"done": ahead, "since": NOW.date() - timedelta(days=4), "at": at, "base": 0},
+        "Plating": {"done": own, "since": NOW.date() - timedelta(days=4), "at": NOW - timedelta(days=1), "base": own}}}
+    return today.against(order, step, done, stuck, said, ["Polishing", "Plating", "Packing"], flow, items, NOW)
+
+
+def test_a_step_cannot_finish_more_than_the_one_before():
+    assert picture(4500) == ("Polishing has finished only 3,600.", "Which count is right?")
+    assert not picture(3600)
+    assert not picture(3700, days_old=1)  # yesterday's count is out of date, not wrong
+    assert not picture(3700, flow=False)  # side by side, one step says nothing about the next
+
+
+def test_blaming_the_step_before_is_checked_with_its_count():
+    assert picture(stuck=True, said="nothing is coming from polishing", ahead=4600)[0] == "Polishing has finished 4,600, and 3,000 are done at Plating."
+    assert not picture(stuck=True, said="nothing is coming from polishing", ahead=3000)  # they really have run out
+    assert not picture(stuck=True, said="the plating chemical has run out", ahead=4600)  # not about that step
+
+
+def test_saying_fine_while_the_next_step_waits_for_you():
+    waiting = {"step": "Packing", "status": "stuck", "text": "No pieces are coming from Plating."}
+    assert picture(said="all fine", items=[waiting])[0] == "Packing says: No pieces are coming from Plating."
+    assert not picture(said="all fine", items=[{**waiting, "sorted": True}]) and not picture(said="all fine", items=[{**waiting, "text": "The boxes have run out."}])
+
+
+def test_a_sudden_jump_is_asked_about():
+    fact, ask = picture(5000, ahead=5000, own=1000)
+    assert fact == "That is 4,000 more since the last count. Before, it was about 250 a day." and ask == "Is that right?"
+    assert not picture(3600)
+
+
+def test_the_first_step_and_unknown_steps_have_nobody_before_them():
+    assert not picture(4000, step="Polishing") and not picture(4000, step="Dispatch")

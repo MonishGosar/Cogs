@@ -169,7 +169,10 @@ def chase(client, now):
         return
     team = {p["name"].casefold(): p for p in db.list_people()}
     for item in today.build(db.list_orders(), db.items(now), now, sample=False, **db.get_process())["following"]:
-        if item["next_at"] > now or not isinstance(item["id"], int):
+        if item["next_at"] > now:
+            continue
+        if item.get("steps") and str(item["id"]).startswith("clash"):
+            count_again(client, item, now)
             continue
         promise = item.get("promise") if item["look"] == "stuck" and not item.get("decided_at") else None
         person = team.get((promise["who"] if promise else item["name"]).casefold())
@@ -178,6 +181,15 @@ def chase(client, now):
         text = today.nudge(item, intake.ask(person, now), intake.boss(item))
         send(person, sarvam.translate(client, text, person["language"]))
         db.asked_about(item["id"])
+
+
+def count_again(client, item, now):
+    """Asks both steps for their count, once a day, when the two can't both be true."""
+    for person in db.list_people():
+        key = f"{item['id']}-{person['id']}-{now.date()}"
+        if person["step"] in item["steps"] and reachable(person, now) and not db.is_handled(key):
+            send(person, sarvam.translate(client, f"{item['text']} Please count again. What is the total at {person['step']}?", person["language"]))
+            db.handled(key)
 
 
 def heads_up(client, now):

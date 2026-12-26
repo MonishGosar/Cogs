@@ -216,7 +216,7 @@ def check(form, said, now, own=None, english=""):
     return {
         "done": done if isinstance(done, int) and not isinstance(done, bool) and done in numbers else None,
         "counted": form.get("counted") if form.get("counted") in ("today", "total") else "unknown",
-        "problem": "" if NO_PROBLEM.match(problem) else problem,
+        "problem": "" if NO_PROBLEM.match(problem) or "?" in problem else problem,  # a question is ours, not something they told us
         "cause": str(form.get("cause") or "").strip()[:200],
         "who": str(form.get("who") or "") if str(form.get("who") or "").casefold() in said.casefold() else "",
         "by": promised(form.get("day"), form.get("time"), now),
@@ -225,7 +225,8 @@ def check(form, said, now, own=None, english=""):
 
 
 # "Something is stopping the work" only repeats our question. It is not a fact anyone told us.
-NO_PROBLEM = re.compile(r"(nothing|something|anything|none|work is not stop\w*|no (problems?|issues?|trouble|difficulty|difficulties))\b", re.I)
+NO_PROBLEM = re.compile(r"(nothing|something|anything|none|not (mentioned|said|given|specified|stated|known)|no (problems?|issues?|trouble|difficulty|difficulties))\b"
+                        r"|(work (is )?(not )?stopping|unknown|unclear)\W*$", re.I)
 
 
 def clock_time(text):

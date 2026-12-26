@@ -516,3 +516,46 @@ def test_a_manager_must_be_on_the_team(shop):
                               {"name": "Bina", "phone": "9876543218", "language": "Hindi"}], consent=True)
     chart = today.chart(db.list_people())
     assert [p["name"] for p in chart] == ["Bina", "Kavita", "Ramesh", "Suresh"] and chart[0]["people"][0]["name"] == "Asha"
+
+
+# --- The whole picture ---
+
+def test_a_count_higher_than_the_step_before_is_not_just_noted(shop):
+    db.set_count(1, "Polishing", "3600")
+    shop.writes(RAMESH, "4500 done", form={"done": 4500, "counted": "total"})
+    assert "Polishing has finished only 3,600. Which count is right?" in shop.replies(RAMESH)[0]
+    assert db.answers()[-1]["status"] == "unclear" and not shop.screen()["well"]
+    shop.writes(RAMESH, "sorry, 3500", form={"done": 3500, "counted": "total"})
+    assert db.answers()[-1]["status"] == "fine" and shop.count() == 3500
+
+
+def test_insisting_on_it_reaches_the_owner_as_facts(shop):
+    db.set_count(1, "Polishing", "3600")
+    shop.writes(RAMESH, "4500 done", form={"done": 4500, "counted": "total"})
+    shop.writes(RAMESH, "4500, I am sure", form={"done": 4500, "counted": "total"})
+    [need] = shop.screen()["needs"]
+    assert "The two don't match, so I will tell the owner." in shop.replies(RAMESH)[-1]
+    assert need["text"] == "4,500 are done. Polishing has finished only 3,600." and "lie" not in str(need).casefold()
+
+
+def test_when_two_counts_clash_both_people_are_really_asked(shop):
+    db.set_count(1, "Polishing", "3600")
+    shop.writes(KAVITA, "hello", {"specific": 0.1})
+    shop.writes(RAMESH, "4500 done", form={"done": 4500, "counted": "total"})
+    shop.sent.clear()
+    shop.later(minutes=46)
+    shop.look()
+    for phone, step in ((RAMESH, "Plating"), (KAVITA, "Polishing")):
+        assert len([t for t in shop.replies(phone) if f"Please count again. What is the total at {step}?" in t]) == 1
+
+
+def test_a_real_problem_is_never_argued_away(shop):
+    db.set_count(1, "Polishing", "4600")
+    shop.writes(RAMESH, "nothing from polishing, danger, a man is hurt", {"urgent": 0.9})
+    assert "112" in shop.replies(RAMESH)[0] and "Polishing has finished" not in shop.replies(RAMESH)[0]
+    shop.writes(RAMESH, "nothing is coming from polishing", STUCK, {"problem": "nothing is coming from polishing"})
+    assert db.answers()[-1]["status"] == "stuck" and "What exactly is missing?" in shop.replies(RAMESH)[-1]
+    replies = len(shop.replies(RAMESH))
+    shop.writes(RAMESH, "they send nothing at all", STUCK, {"problem": "Is it fixed? If not, who will fix it?"})
+    assert "What exactly is missing?" not in shop.replies(RAMESH)[replies] and "?" not in db.answers()[-1]["text"]
+    assert db.answers()[-1]["text"].count("Polishing has finished 4,600") == 1

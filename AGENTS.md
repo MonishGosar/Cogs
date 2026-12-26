@@ -39,6 +39,8 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **Every date given for a promise is kept,** with the reason. The second time we ask, we are firmer (`today.nudge`): other people are waiting, and who hears next. Never angry, never a threat.
 - **The owner can decide** what to do about a problem. The person is told if we can write to them, and it is checked two hours later like a promise.
 - **A problem stays open** until someone clearly says it is solved. An unclear answer does not close it.
+- **One answer is never taken alone** (`today.against`): it is compared with the step before (only if both counted today), with problems other steps report, and with that person's usual pace. We state what others reported and ask. We never say or hint that anyone lied. Insisting sends both facts to the manager or the owner.
+- **Two counts that clash** are both asked again, once a day (`whatsapp.count_again`).
 - `judge.py` turns a finished call into a status. "Fine" has to be earned, and a hint of danger or a temporary fix is never fine.
 - `intake.py` turns what someone said into a saved answer, a new count and a reply. WhatsApp and `listen.py` use it, and calls must too. Replies are built from what was saved, then translated.
 - `sarvam.py` is the only file that talks to Sarvam. It drops any number, name or time the words do not support.
@@ -51,7 +53,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Test calls
 
-- `trial.py` has eleven cases for a friend to act out, each with what must happen and a check for it. Read the conversation as well as the result: on 26 Dec all ten browser cases passed while two behaved badly, so make a check stricter when you see that.
+- `trial.py` has thirteen cases for a friend to act out, each with what must happen and a check for it. Read the conversation as well as the result: on 26 Dec all ten browser cases passed while two behaved badly, so make a check stricter when you see that.
 - Every test is its own small database in `data/tests/`, with a made-up workshop. It never touches the owner's factory.
 - **In the browser:** our own loop. The page records one answer, `intake.take` handles it as on WhatsApp, and Bulbul speaks the reply. It needs only `SARVAM_API_KEY`. A link needs https on any device but this one, or the browser refuses the microphone.
 - **On a phone:** `sarvam.ring` places the call and Sarvam's agent talks, following `agent/prompt.md`. `sarvam.outcome` asks for the result while the Test calls screen is open, so no public address or webhook is needed. `intake.take` then reads the whole call.
