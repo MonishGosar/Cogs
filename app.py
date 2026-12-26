@@ -25,6 +25,7 @@ import demo
 import people
 import sarvam
 import signin
+import store
 import today
 import trial
 import whatsapp
@@ -34,8 +35,10 @@ load_env()
 
 @asynccontextmanager
 async def life(app):
+    store.start()  # first, because WhatsApp reads what it brings back
     whatsapp.start()
     yield
+    store.stop()
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)

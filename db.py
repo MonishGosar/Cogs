@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 
+import store
+
 IST = timezone(timedelta(hours=5, minutes=30))
 LANGUAGES = ("Hindi", "Marathi", "Gujarati", "English")
 FILE = ContextVar("the signed-in account's file")  # set for each request; reading without it is an error on purpose
@@ -99,7 +101,7 @@ def connect():
                     con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
             con.commit()
             ready.add(file)
-        with con:
+        with store.noticing(con, file), con:
             yield con
     finally:
         con.close()

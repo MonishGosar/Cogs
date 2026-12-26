@@ -83,7 +83,10 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 ## Hosting
 
-- `render.yaml` runs it on Render with a disk, at a subdomain of Monish's domain. The DNS is at GoDaddy; the main site is on Vercel and stays there.
+- `render.yaml` runs it on Render's free plan, at a subdomain of Monish's domain. The DNS is at GoDaddy; the main site is on Vercel and stays there.
+- The free plan loses its files and sleeps after 15 quiet minutes. `store.py` copies every SQLite file to one Postgres table at Neon (`DATABASE_URL`) a moment after it changes, and brings all of them back at the start. If they can't be read, the app doesn't start, because an empty start would save over the real data.
+- During a deploy two copies run for a moment, and the later save wins. Don't deploy while someone is using it.
+- While it sleeps, WhatsApp isn't answered and promises aren't checked. A real factory needs a paid plan.
 - Not Vercel: its functions have no lasting disk, so SQLite data is lost, and nothing would watch WhatsApp. One process only, or everyone is answered twice.
 - The in-app helper idea (agent-native.com) needs React and Node. If we build a helper, use Sarvam chat and our own screens.
 

@@ -16,6 +16,8 @@ from urllib.parse import urlencode
 
 import httpx
 
+import store
+
 web = httpx.Client(timeout=20)
 
 PROVIDERS = {
@@ -105,21 +107,21 @@ def person(token, asked):
 
 # --- Accounts and sessions ------------------------------------------------
 
-def folder():
-    return Path(os.environ.get("ATKA_DATA", "data"))
+folder = store.folder
 
 
 @contextmanager
 def connect():
     folder().mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(folder() / "accounts.db")
+    file = folder() / "accounts.db"
+    con = sqlite3.connect(file)
     con.row_factory = sqlite3.Row
     try:
         con.executescript("""
             CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY, google_id TEXT NOT NULL UNIQUE, email TEXT NOT NULL, name TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, account_id INTEGER NOT NULL, until REAL NOT NULL);
         """)
-        with con:
+        with store.noticing(con, file), con:
             yield con
     finally:
         con.close()

@@ -16,6 +16,7 @@ def visitor(tmp_path, monkeypatch):
     monkeypatch.setenv("OWNER_KEY", "test-owner-key")
     monkeypatch.setenv("SARVAM_API_KEY", "")  # no test may reach the real Sarvam
     monkeypatch.delenv("CALL_ACCOUNTS", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     for name in ("GOOGLE", "MICROSOFT", "NOTION"):
         monkeypatch.delenv(f"{name}_CLIENT_ID", raising=False)
         monkeypatch.delenv(f"{name}_CLIENT_SECRET", raising=False)

@@ -83,5 +83,6 @@ The models read what was said. Plain Python rules decide what it means for the o
 | `trial.py` | The test calls |
 | `whatsapp.py`, `signin.py`, `connectors.py` | WhatsApp, accounts, other apps |
 | `app.py`, `db.py` | The web pages and the database |
+| `store.py` | Keeps a copy of the data online, for hosts that lose their disk |
 
 Run the tests with `pytest`. They need no keys. To put it online, see `render.yaml`.

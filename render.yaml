@@ -1,34 +1,36 @@
-# Runs the app on Render, with a disk for each owner's data. Vercel would lose that data and could not watch WhatsApp.
+# Runs the app on Render's free plan. That plan sleeps after 15 quiet minutes and loses its files, so the data is copied to
+# a free Postgres at Neon (store.py). Vercel would not do: nothing there can keep watching WhatsApp.
 # Set up: dashboard.render.com, New, Blueprint, pick this repository, fill in the values it asks for.
+# For a real factory, use a paid plan: it never sleeps, so promises are checked on time. Change plan to 0.5c-512mb.
 services:
   - type: web
     name: atka
     runtime: python
-    plan: 0.5c-512mb  # the smallest paid one; a disk needs a paid plan
-    region: singapore
+    plan: free
+    region: singapore  # the same place as the Neon database
     buildCommand: pip install -r requirements.txt
-    # One process only: it watches WhatsApp, and a second one would answer everyone twice.
+    # One process only: it watches WhatsApp and copies the data, and a second one would do both twice.
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /
     domains:
       - atka.monish.co.in
-    disk:
-      name: data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: PUBLIC_URL
         value: https://atka.monish.co.in
       - key: ATKA_DATA
-        value: /var/data
+        value: data
       - key: ATKA_DB
-        value: /var/data/atka.db
-      # Render asks for these two when you set it up. OWNER_KEY is any long random text: it is your way in without Google.
+        value: data/atka.db
+      # Render asks for these three when you set it up.
+      # OWNER_KEY is any long random text: it is your way in without Google.
       - key: OWNER_KEY
         sync: false
       - key: SARVAM_API_KEY
+        sync: false
+      # From Neon: Connect, then copy the connection string. Without it, everything saved is lost when the app sleeps.
+      - key: DATABASE_URL
         sync: false
       # Add the rest later on the service's Environment page, when you need them. .env.example explains each one:
       # GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, CONTACT_EMAIL, CALL_ACCOUNTS, the TWILIO_ and WHATSAPP_ ones, and the

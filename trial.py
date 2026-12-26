@@ -12,6 +12,7 @@ import db
 import intake
 import sarvam
 import signin
+import store
 import today
 
 STEP = "Plating"
@@ -93,7 +94,7 @@ def make(owner, name, language, case, way, phone="", agreed=False):
             raise db.Invalid("Calls go out only between 9 am and 8 pm.")
         if refused(owner, phone):
             raise db.Invalid("This person asked not to be called again.")
-    if sum(datetime.fromtimestamp(f.stat().st_ctime, db.IST).date() == moment.date() for f in folder(owner).glob("*.db")) >= MOST:
+    if sum(made(file).date() == moment.date() for file in folder(owner).glob("*.db")) >= MOST:
         raise db.Invalid(f"That is {MOST} tests today. Try again tomorrow, or delete old ones.")
 
     token, setup = secrets.token_urlsafe(24), CASES[case]
@@ -118,6 +119,12 @@ def make(owner, name, language, case, way, phone="", agreed=False):
                        "made": moment.isoformat(), "say": setup["say"].replace("{earlier}", today.clock(earlier.replace(minute=0)))}.items():
         db.setting(key, value)
     return token
+
+
+def made(file):
+    """When a test was made. The file's own date is wrong after it has been brought back from the online copy."""
+    db.FILE.set(file)
+    return datetime.fromisoformat(db.setting("made"))
 
 
 def refused(owner, phone):
@@ -151,6 +158,7 @@ def find(token):
 def delete(owner, token):
     if find(token) and db.FILE.get().parent == folder(owner):
         db.FILE.get().unlink()
+        store.touched(db.FILE.get())
 
 
 def worker():
