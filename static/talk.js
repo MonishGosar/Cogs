@@ -66,7 +66,8 @@ async function post(what, body) {
   let answer, data;
   const opening = language && what === "start";
   try {
-    answer = await fetch(opening ? "/api/demo/start" : `/api/talk/${token}/${what}`, {
+    const kind = /mp4|m4a|aac/.test(body?.type) ? "?kind=mp4" : /ogg/.test(body?.type) ? "?kind=ogg" : "";
+    answer = await fetch(opening ? "/api/demo/start" : `/api/talk/${token}/${what}${kind}`, {
       method: "POST",
       body: opening ? JSON.stringify({ language: language.value, agreed: true }) : body,
       headers: { "Content-Type": opening ? "application/json" : "application/octet-stream" },
@@ -152,18 +153,35 @@ async function start() {
   }
 }
 
-function listen() {
+// iPhones mute the microphone after our reply plays, so a muted or ended one is opened again.
+async function openMicrophone() {
+  const track = microphone?.getAudioTracks()[0];
+  if (track && track.readyState === "live" && !track.muted) return;
+  microphone?.getTracks().forEach((each) => each.stop());
+  microphone = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+}
+
+async function listen() {
   finishAudio?.();
+  show("wait", "Opening the microphone.", "One moment");
+  await openMicrophone();
   const parts = [];
   recorder = new MediaRecorder(microphone, { audioBitsPerSecond: 32000 });
-  recorder.ondataavailable = ({ data }) => parts.push(data);
+  recorder.ondataavailable = ({ data }) => data.size && parts.push(data);
   recorder.onstop = () => {
     clearTimeout(stopper);
     microphone.getAudioTracks().forEach((track) => track.enabled = false);
-    if (step !== "over") answer(new Blob(parts));
+    if (step === "over") return;
+    const sound = new Blob(parts, { type: recorder.mimeType || parts[0]?.type || "" });
+    if (!sound.size) {
+      fail("Nothing was recorded. Check that the microphone is allowed, then try again.");
+      yourTurn();
+      return;
+    }
+    answer(sound);
   };
-  recorder.start();
   microphone.getAudioTracks().forEach((track) => track.enabled = true);
+  recorder.start(1000);  // Safari gives nothing on stop unless it is asked for pieces as it goes
   stopper = setTimeout(() => recorder.state === "recording" && recorder.stop(), LONGEST);
   show("listen", `${brand} is listening.`, "Done speaking");
 }
@@ -207,7 +225,7 @@ button.onclick = () => {
   $("problem").hidden = true;
   if (step === "start") start();
   else if (step === "answer") {
-    try { listen(); } catch { fail("Couldn’t start recording. Check your microphone and try again."); }
+    listen().catch(() => { fail("Couldn’t start recording. Check your microphone and try again."); yourTurn(); });
   }
   else if (step === "listen") recorder.stop();
 };

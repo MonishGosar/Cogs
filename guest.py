@@ -61,13 +61,13 @@ class Conversation:
         self.timer.start()
         return {"token": self.token, **first}
 
-    def answer(self, client, sound):
+    def answer(self, client, sound, name="answer.webm"):
         # Two uploads with the same token must never both spend the last turn.
         with self.lock:
             if self.token not in active:
                 raise db.Invalid("This call has ended.")
             db.FILE.set(self.file)
-            reply = trial.answer(client, sound)
+            reply = trial.answer(client, sound, name)
             if reply["ended"]:
                 self.close()
             return reply

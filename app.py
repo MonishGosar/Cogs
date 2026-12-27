@@ -486,11 +486,13 @@ def start_talk(token: str):
 
 
 @app.post("/api/talk/{token}/answer")
-def answer_talk(token: str, sound: bytes = Body(media_type="application/octet-stream")):
+def answer_talk(token: str, sound: bytes = Body(b"", media_type="application/octet-stream"), kind: str = "webm"):
+    # iPhones record mp4 and laptops webm. Sarvam is told which by the file name.
+    name = "answer." + (kind if kind in trial.SOUNDS else "webm")
     if conversation := guest.active.get(token):
-        return conversation.answer(sarvam.connect(), sound)
+        return conversation.answer(sarvam.connect(), sound, name)
     test_only(token)
-    return trial.answer(sarvam.connect(), sound)
+    return trial.answer(sarvam.connect(), sound, name)
 
 
 @app.post("/api/talk/{token}/end")

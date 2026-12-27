@@ -214,7 +214,10 @@ def begin(client):
         raise
 
 
-def answer(client, sound):
+SOUNDS = ("webm", "mp4", "m4a", "ogg", "wav", "aac")
+
+
+def answer(client, sound, name="answer.webm"):
     """One spoken answer: hear it, save it, and reply."""
     person, moment = worker(), now()
     demo = db.setting("case") == "demo"
@@ -229,7 +232,7 @@ def answer(client, sound):
         raise db.Invalid("This call has ended.")
     db.setting("tries", str(tries))
     try:
-        heard = sarvam.hear(client, "answer", sound)
+        heard = sarvam.hear(client, name, sound) if sound else {"words": ""}
     except sarvam.Trouble as trouble:
         if trouble.code not in (400, 413, 422):
             raise

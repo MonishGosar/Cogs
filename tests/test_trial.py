@@ -26,7 +26,8 @@ class Line:
 
     def __init__(self, monkeypatch):
         self.now, self.means, self.rung, self.asked, self.attempt, self.call, self.fails = datetime(2026, 12, 28, 12, 30, tzinfo=IST), {}, [], [], None, None, 0
-        client = Box(speech_to_text=Box(transcribe=lambda **a: Box(transcript=a["file"][1].decode(), language_code="hi-IN")),
+        self.files = []
+        client = Box(speech_to_text=Box(transcribe=lambda **a: self.files.append(a["file"][0]) or Box(transcript=a["file"][1].decode(), language_code="hi-IN")),
                      decisions=Box(create=self.judge), chat=Box(completions_v2=self.form),
                      text=Box(translate=lambda **a: Box(translated_text=a["input"])), text_to_speech=Box(convert=lambda **a: Box(audios=["c291bmQ="])))
         monkeypatch.setattr(sarvam, "connect", lambda: client)
@@ -221,6 +222,16 @@ def test_demo_checks_a_live_answer_without_scoring_it(owner, visitor, line):
     assert "As expected" not in owner.get("/tests").text
     assert "4,500" not in visitor.get(f"/talk/{token}").text
     assert visitor.post(f"/api/talk/{token}/start").status_code == 422
+
+
+def test_an_iphone_recording_is_named_mp4_and_an_empty_one_is_asked_again(owner, line):
+    token = make(owner, "demo").json()["token"]
+    owner.post(f"/api/talk/{token}/start")
+    empty = owner.post(f"/api/talk/{token}/answer?kind=mp4", content=b"")
+    assert empty.status_code == 422 and empty.json()["message"].startswith("I couldn't hear that") and not line.files
+    assert owner.post(f"/api/talk/{token}/answer?kind=mp4", content=b"3500").status_code == 200
+    assert owner.post(f"/api/talk/{token}/answer?kind=../x", content=b"3600").status_code == 200
+    assert set(line.files) == {"answer.mp4", "answer.webm"}
 
 
 def test_demo_shows_the_saved_promise_and_check_time(owner, line):
