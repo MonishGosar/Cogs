@@ -19,7 +19,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: PUBLIC_URL
-        value: https://cogs.monish.co.in
+        value: https://cogs-mc2a.onrender.com
       - key: COGS_DATA
         value: data
       # Render asks for these three when you set it up.

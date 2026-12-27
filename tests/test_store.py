@@ -18,11 +18,21 @@ def test_rename_preserves_the_existing_owner_file(tmp_path, monkeypatch):
     old = tmp_path / "atka.db"
     old.touch()
     assert store.owner_file().resolve() == old
-    monkeypatch.setenv("ATKA_DATA", str(tmp_path))
+    monkeypatch.setenv("ATKA_DATA", str(tmp_path / "accounts"))
+    assert store.owner_file().resolve() == old
     monkeypatch.setenv("ATKA_DB", str(old))
-    assert store.folder() == tmp_path and store.owner_file() == old
+    assert store.folder() == tmp_path / "accounts" and store.owner_file() == old
     monkeypatch.setenv("COGS_DB", str(tmp_path / "factory.db"))
     assert store.owner_file() == tmp_path / "factory.db"
+
+
+def test_restored_owner_file_in_render_data_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("COGS_DATA", str(tmp_path))
+    for key in ("ATKA_DB", "COGS_DB"):
+        monkeypatch.delenv(key, raising=False)
+    assert store.owner_file() == tmp_path / "cogs.db"
+    (tmp_path / "atka.db").touch()
+    assert store.owner_file() == tmp_path / "atka.db"
 
 
 class Online:

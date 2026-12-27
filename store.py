@@ -31,7 +31,7 @@ def owner_file():
     configured = os.getenv("COGS_DB") or os.getenv("ATKA_DB")
     if configured:
         return Path(configured)
-    root = folder() if os.getenv("COGS_DATA") or os.getenv("ATKA_DATA") else Path(".")
+    root = folder() if os.getenv("COGS_DATA") else Path(".")
     old = root / "atka.db"
     current = root / "cogs.db"
     return old if old.exists() and not current.exists() else current
