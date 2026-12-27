@@ -33,6 +33,19 @@ def stand_in(words="350 हुए हैं, केमिकल खत्म", e
         chat=Box(completions_v2=answer(lambda d: Box(choices=[Box(message=Box(content=form if isinstance(form, str) else json.dumps(form)))]))))
 
 
+@pytest.mark.parametrize("extension,kind", [("mp4", "audio/mp4"), ("m4a", "audio/mp4"), ("webm", "audio/webm")])
+def test_both_speech_requests_label_browser_recordings_as_audio(extension, kind):
+    sent = {}
+
+    def transcribe(**request):
+        sent[request["mode"]] = request["file"]
+        return Box(transcript="3500", language_code="mr-IN")
+
+    name = "answer." + extension
+    sarvam.hear(Box(speech_to_text=Box(transcribe=transcribe)), name, b"recording")
+    assert sent == {mode: (name, b"recording", kind) for mode in ("transcribe", "translate")}
+
+
 # --- A model can misread. What nobody said must never reach an order. ---
 
 def test_what_was_said_is_kept():

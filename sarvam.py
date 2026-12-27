@@ -61,7 +61,10 @@ def together(*jobs):
 
 def hear(client, name, audio):
     """What was said in a recording of up to 30 seconds, in the speaker's own words and in English."""
-    listen = lambda mode: ask(client.speech_to_text.transcribe, file=(name, audio), model=HEAR, mode=mode, keyterms=WORDS)
+    # Filename guessing labels MP4 and WebM as video, which Sarvam can reject even for audio-only clips.
+    kind = {"mp4": "audio/mp4", "m4a": "audio/mp4", "webm": "audio/webm"}.get(name.rsplit(".", 1)[-1].lower())
+    recording = (name, audio, kind) if kind else (name, audio)
+    listen = lambda mode: ask(client.speech_to_text.transcribe, file=recording, model=HEAR, mode=mode, keyterms=WORDS)
     own, english = together(lambda: listen("transcribe"), lambda: listen("translate"))
     return {"words": own.transcript or "", "english": english.transcript or "", "language": own.language_code}
 
