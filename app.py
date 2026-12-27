@@ -9,7 +9,6 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Request
@@ -44,7 +43,7 @@ async def life(app):
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
-templates.env.globals.update(brand="Atka", words=today.WORDS, say=today.say, languages=db.LANGUAGES,
+templates.env.globals.update(brand="Cogs", words=today.WORDS, say=today.say, languages=db.LANGUAGES,
                              businesses=demo.BUSINESSES, first=demo.FIRST)
 
 SAMPLE_ONLY = "This is a sample team, so nothing is saved."
@@ -134,7 +133,7 @@ def key_holder(request):
     """The private link: a way in for one owner when Google sign-in is not set up."""
     held = request.cookies.get("owner", "").encode()
     if any(hmac.compare_digest(held, token.encode()) for token in (key_token(), THIS_RUN if is_here(request) else None) if token):
-        return {"id": "owner", "email": "", "name": "", "file": Path(os.environ.get("ATKA_DB", "atka.db"))}
+        return {"id": "owner", "email": "", "name": "", "file": store.owner_file()}
 
 
 @app.get("/owner/{key}")

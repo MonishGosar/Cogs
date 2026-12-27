@@ -1,4 +1,4 @@
-# Atka?
+# Cogs
 
 An AI that does a process coordinator's job in a factory. It asks the person who answers for each step of an order, by WhatsApp or phone, in their language. It asks how much is done and what is in the way, remembers who promised what by when, and checks at that time. The owner hears only about what it cannot settle.
 
@@ -6,7 +6,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 
 **Next, before any new screen: real people on the Test calls screen,** first in the browser, then on a real phone, then one voice note on WhatsApp. The browser call has run end to end with real Sarvam, but only with synthetic voices. Phone calls and WhatsApp are built and have only met stand-ins.
 
-`ATKA_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
+`COGS_BUILD_PLAN.md` is the full spec (kept local, not in the public repo). Read the section you are about to build before building it. Where it disagrees with this file or the live Sarvam docs, the docs win, then this file.
 
 ## How we work
 

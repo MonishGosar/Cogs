@@ -12,6 +12,7 @@ __pycache__/
 .pytest_cache/
 
 # Working notes, kept local
+COGS_BUILD_PLAN.md
 ATKA_BUILD_PLAN.md
 
 # Local tool settings

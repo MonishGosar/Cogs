@@ -1,4 +1,4 @@
-"""Test calls with real voices. A friend acts out one case, by phone or in the browser, and we see if Atka got it right.
+"""Test calls with real voices. A friend acts out one case, by phone or in the browser, and we see if Cogs got it right.
 
 Every test has a made-up workshop in a file of its own, so it never touches the owner's factory.
 The words go through the same path as WhatsApp (intake.py). Only the way they arrive is different.
@@ -23,7 +23,7 @@ MOST = 40                       # tests in one day, because each one costs credi
 MADE_UP = "+91000000000"        # numbers that cannot ring anyone
 WAYS = ("browser", "phone")
 
-# say: what the friend acts out. expect: what Atka should do, in words. good: the same thing, checked by code.
+# say: what the friend acts out. expect: what Cogs should do, in words. good: the same thing, checked by code.
 # before: what the step before Plating has finished today.
 # done, lead: the count so far, and how many days before the order is due Plating must finish. The order is due in three days.
 CASES = {
@@ -282,7 +282,7 @@ def fetch(client):
 # --- What came out --------------------------------------------------------
 
 def result():
-    """What Atka did with this test, and whether that is what the case asks for."""
+    """What Cogs did with this test, and whether that is what the case asks for."""
     case, person, moment, state = CASES[db.setting("case")], worker(), now(), db.setting("state")
     made = datetime.fromisoformat(db.setting("made"))
     said = [a for a in db.answers() if a["person_id"] == person["id"] and a["outside_id"]]  # not the promise it began with

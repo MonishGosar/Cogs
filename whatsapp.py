@@ -9,7 +9,6 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from pathlib import Path
 
 import httpx
 
@@ -17,6 +16,7 @@ import db
 import intake
 import sarvam
 import signin
+import store
 import today
 
 web = httpx.Client(timeout=20, follow_redirects=True)
@@ -48,7 +48,7 @@ def number():
 def file():
     """The one factory these messages belong to: the account named in WHATSAPP_ACCOUNT, or the private link's."""
     email = os.environ.get("WHATSAPP_ACCOUNT", "")
-    return signin.file_of(email) if email else Path(os.environ.get("ATKA_DB", "atka.db"))
+    return signin.file_of(email) if email else store.owner_file()
 
 
 def serves():

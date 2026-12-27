@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 def visitor(tmp_path, monkeypatch):
     """Someone who opened the public link."""
     import db
-    monkeypatch.setenv("ATKA_DB", str(tmp_path / "owner.db"))
-    monkeypatch.setenv("ATKA_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("COGS_DB", str(tmp_path / "owner.db"))
+    monkeypatch.setenv("COGS_DATA", str(tmp_path / "data"))
     monkeypatch.setenv("OWNER_KEY", "test-owner-key")
     monkeypatch.setenv("SARVAM_API_KEY", "")  # no test may reach the real Sarvam
     monkeypatch.delenv("CALL_ACCOUNTS", raising=False)

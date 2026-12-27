@@ -4,7 +4,7 @@
 # For a real factory, use a paid plan: it never sleeps, so promises are checked on time. Change plan to 0.5c-512mb.
 services:
   - type: web
-    name: atka
+    name: cogs
     runtime: python
     plan: free
     region: singapore  # the same place as the Neon database
@@ -14,16 +14,14 @@ services:
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --no-access-log
     healthCheckPath: /
     domains:
-      - atka.monish.co.in
+      - cogs.monish.co.in
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: PUBLIC_URL
-        value: https://atka.monish.co.in
-      - key: ATKA_DATA
+        value: https://cogs.monish.co.in
+      - key: COGS_DATA
         value: data
-      - key: ATKA_DB
-        value: data/atka.db
       # Render asks for these three when you set it up.
       # OWNER_KEY is any long random text: it is your way in without Google.
       - key: OWNER_KEY

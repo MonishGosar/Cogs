@@ -304,7 +304,7 @@ def test_on_your_own_computer_no_account_is_needed(visitor, monkeypatch):
     assert me.post("/api/orders", json={"what": "cans", "target": "10", "due": "2027-01-10"}).status_code == 403
 
 
-@pytest.mark.parametrize("who", [{"host": "atka.example"}, {"client": "192.168.1.9"}, {"X-Forwarded-For": "1.2.3.4"}, {"Forwarded": "for=1.2.3.4"}, {"X-Real-IP": "1.2.3.4"}])
+@pytest.mark.parametrize("who", [{"host": "cogs.example"}, {"client": "192.168.1.9"}, {"X-Forwarded-For": "1.2.3.4"}, {"Forwarded": "for=1.2.3.4"}, {"X-Real-IP": "1.2.3.4"}])
 def test_nobody_else_gets_in_that_way(visitor, who):
     stranger = browser(**who)
     assert "Use it on this computer" not in stranger.get("/sign-in").text and stranger.post("/sign-in/here").status_code == 404
@@ -316,7 +316,7 @@ def test_nobody_else_gets_in_that_way(visitor, who):
 
 def test_it_is_off_online_and_for_other_sites(visitor, monkeypatch):
     assert browser(Origin="https://evil.example").post("/sign-in/here").status_code == 403
-    monkeypatch.setenv("PUBLIC_URL", "https://atka.example")
+    monkeypatch.setenv("PUBLIC_URL", "https://cogs.example")
     assert browser().post("/sign-in/here").status_code == 404
 
 
