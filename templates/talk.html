@@ -12,11 +12,13 @@
     <div class="card" id="brief">
       <p class="aside">{{ "Speak in " if test.order else "Act this out in " }}{{ test.language }} in your own words.</p>
       <p class="what">{{ test.say }}</p>
+      {% if test.order %}<p class="aside">You can give up to {{ test.limit }} answers. End the call whenever you like.</p>{% endif %}
     </div>
     <p id="notice">You will be talking to an AI. Your browser records each answer for Sarvam to transcribe. {{ brand }} saves the text for the host to read, but does not keep your recording.</p>
     <div class="call-controls">
       <button class="button" type="button" id="talk" data-token="{{ test.token }}" data-brand="{{ brand }}">Agree and start</button>
       <button class="quiet" type="button" id="end" hidden>End the call</button>
+      {% if test.order %}<span class="aside" id="turn" aria-live="polite" hidden><span id="turn-number"></span> of {{ test.limit }} answers</span>{% endif %}
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
     <ol class="said-so-far" id="said" aria-live="polite"></ol>

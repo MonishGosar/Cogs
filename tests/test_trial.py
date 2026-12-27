@@ -163,7 +163,54 @@ def test_demo_shows_the_saved_promise_and_check_time(owner, line):
     reply = owner.post(f"/api/talk/{token}/answer", content=b"Pump stopped. Suresh will fix it by 2 pm today").json()
     assert reply["order"]["promise"] == "Suresh by 2 pm"
     assert reply["order"]["action"] == "Checking at 2:15 pm"
-    assert reply["order"]["done"] == 3000 and reply["ended"]
+    assert reply["order"]["done"] == 3000 and reply["optional"] and not reply["ended"]
+    owner.post(f"/api/talk/{token}/end")
+    assert owner.post(f"/api/talk/{token}/answer", content=b"more").status_code == 422
+
+
+def test_late_reply_does_not_reopen_a_demo(owner, line, monkeypatch):
+    take = trial.intake.take
+
+    def end_during_answer(*args, **kwargs):
+        reply = take(*args, **kwargs)
+        trial.hang_up()
+        return reply
+
+    monkeypatch.setattr(trial.intake, "take", end_during_answer)
+    line.means["3500"] = ({}, {"done": 3500, "counted": "total"})
+    link = "/api/talk/" + make(owner, "demo").json()["token"]
+    owner.post(link + "/start")
+    assert owner.post(link + "/answer", content=b"3500").status_code == 422
+    assert owner.post(link + "/answer", content=b"more").status_code == 422
+    assert len(line.asked) == 1
+
+
+def test_customer_can_give_seven_updates_and_no_eighth(owner, visitor, line):
+    token = make(owner, "demo").json()["token"]
+    link = f"/api/talk/{token}"
+    visitor.post(link + "/start")
+    for turn in range(1, 8):
+        total = 3200 + turn * 50
+        line.means[str(total)] = ({}, {"done": total, "counted": "total"})
+        reply = visitor.post(link + "/answer", content=f"{total} in total".encode()).json()
+        assert reply["turn"] == turn and reply["order"]["done"] == total
+        assert reply["optional"] == (turn < 7)
+        assert reply["ended"] == (turn == 7)
+    assert len(outcome(owner, token)["talk"]) == 15
+    assert visitor.post(link + "/answer", content=b"one more").status_code == 422
+    assert len(line.asked) == 7
+
+
+@pytest.mark.parametrize("words,signal", [("stop", "stop_calls"), ("wrong number", "wrong_person"), ("danger", "urgent")])
+def test_safety_ends_a_demo_even_after_an_update(owner, line, words, signal):
+    line.means["3500"] = ({}, {"done": 3500, "counted": "total"})
+    line.means[words] = ({signal: 1.0, "specific": 0.1}, {})
+    link = "/api/talk/" + make(owner, "demo").json()["token"]
+    owner.post(link + "/start")
+    assert owner.post(link + "/answer", content=b"3500").json()["optional"]
+    reply = owner.post(link + "/answer", content=words.encode()).json()
+    assert reply["ended"] and not reply["optional"]
+    assert owner.post(link + "/answer", content=b"3500").status_code == 422
 
 
 def test_live_demo_cannot_dial_even_for_an_authorised_host(owner, phone):

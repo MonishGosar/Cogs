@@ -16,7 +16,8 @@ import store
 import today
 
 STEP = "Plating"
-TURNS = 4                       # answers in one browser call
+TURNS = 4                       # answers in a scripted browser test
+DEMO_TURNS = 7                  # the customer may add or correct updates
 OPEN = timedelta(days=1)        # how long a link works
 WAIT = timedelta(minutes=20)    # for a phone call's result
 MOST = 40                       # tests in one day, because each one costs credits
@@ -209,9 +210,15 @@ def begin(client):
 def answer(client, sound):
     """One spoken answer: hear it, save it, and reply."""
     person, moment = worker(), now()
+    demo = db.setting("case") == "demo"
+    limit = DEMO_TURNS if demo else TURNS
     said = [t for t in talk() if t["role"] == "worker"]
     tries = int(db.setting("tries") or 0) + 1  # each one costs credits, heard or not
-    if db.setting("state") != "talking" or len(said) >= TURNS or tries > 2 * TURNS:
+    state = db.setting("state")
+    if state != "talking" and not (demo and state == "updated"):
+        raise db.Invalid("This call has ended.")
+    if len(said) >= limit or tries > 2 * limit or moment - datetime.fromisoformat(db.setting("made")) > OPEN:
+        hang_up()
         raise db.Invalid("This call has ended.")
     db.setting("tries", str(tries))
     try:
@@ -226,19 +233,34 @@ def answer(client, sound):
     remember({"role": "worker", "text": heard["words"], "english": heard["english"]})
     # Our introduction was the greeting, and there is nothing to send STOP to.
     reply = " ".join(line for line in lines if not line.startswith("I am an AI assistant"))
-    ended = "?" not in reply
-    if not ended and len(said) + 1 >= TURNS:
+    turn = len(said) + 1
+    question = "?" in reply
+    ended = not question
+    if demo:
+        last = db.answers()[-1]
+        terminal = worker()["stopped_at"] or last["status"] == "urgent" or last["text"] == intake.STRANGER
+        ended = bool(terminal) or turn >= limit
+        if ended and question and not terminal:
+            reply = "Thank you. This demo has ended."
+    elif question and turn >= limit:
         reply, ended = "Thank you. I will pass this on.", True
     if ended:
         db.setting("state", "done")
+    elif demo:
+        # The customer may have hung up while we were listening.
+        with db.connect() as con:
+            changed = con.execute("UPDATE settings SET value = ? WHERE key = 'state' AND value IN ('talking', 'updated')",
+                                  ("talking" if question else "updated",))
+            if not changed.rowcount:
+                raise db.Invalid("This call has ended.")
     response = {"heard": heard["words"], "heard_english": heard["english"], "ended": ended, **speak(client, reply, person["language"])}
-    if db.setting("case") == "demo":
-        response["order"] = result()["order"]
+    if demo:
+        response.update(order=result()["order"], turn=turn, optional=not ended and not question)
     return response
 
 
 def hang_up():
-    if db.setting("state") == "talking":
+    if db.setting("state") in ("talking", "updated"):
         db.setting("state", "done")
 
 
@@ -299,6 +321,7 @@ def result():
            "old": state == "ready" and moment - made > OPEN}
     if db.setting("case") == "demo":
         [order] = db.list_orders()
+        out["limit"] = DEMO_TURNS
         out["order"] = {"item": order["what"], "target": order["target"], "done": order["counts"][STEP]["done"],
                         "before": order["counts"]["Polishing"]["done"],
                         "due": today.on(today.step_due(order, STEP, db.get_process()["leads"]), moment.date())}

@@ -104,6 +104,7 @@ async function start() {
   show("wait", "Allow microphone access.", "One moment");
   try {
     microphone = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    microphone.getAudioTracks().forEach((track) => track.enabled = false);
   } catch {
     fail("The microphone is off. Allow it for this page in your browser, then try again.");
     show("start", "Ready to talk?", "Try again");
@@ -129,8 +130,13 @@ function listen() {
   const parts = [];
   recorder = new MediaRecorder(microphone, { audioBitsPerSecond: 32000 });
   recorder.ondataavailable = ({ data }) => parts.push(data);
-  recorder.onstop = () => { clearTimeout(stopper); if (step !== "over") answer(new Blob(parts)); };
+  recorder.onstop = () => {
+    clearTimeout(stopper);
+    microphone.getAudioTracks().forEach((track) => track.enabled = false);
+    if (step !== "over") answer(new Blob(parts));
+  };
   recorder.start();
+  microphone.getAudioTracks().forEach((track) => track.enabled = true);
   stopper = setTimeout(() => recorder.state === "recording" && recorder.stop(), LONGEST);
   show("listen", `${brand} is listening.`, "Done speaking");
 }
@@ -142,12 +148,21 @@ async function answer(sound) {
     if (step === "over") return;
     line("You", reply.heard, reply.heard_english);
     updateOrder(reply.order);
+    if (reply.turn && $("turn")) {
+      $("turn-number").textContent = reply.turn;
+      $("turn").hidden = false;
+    }
     await say(reply);
     if (step === "over") return;
     if (reply.ended) over("The call has ended. Thank you.");
-    else if (step !== "over") yourTurn();
+    else if (reply.optional) show("answer", "Update saved.", "Add another update");
+    else yourTurn();
   } catch (error) {
     if (step === "over") return;
+    if (error.message === "This call has ended.") {
+      over(error.message);
+      return;
+    }
     fail(error.message);
     yourTurn();
   }

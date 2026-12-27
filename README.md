@@ -64,7 +64,7 @@ The models read what was said. Plain Python rules decide what it means for the o
 
 In **Test calls**, choose **Live customer demo**, enter a fictional first name and pick a language. Create the link, open it and press **Agree and start**. Tap to speak, then press **Done speaking**. The sample order updates beside the conversation. Replay any Cogs reply in the same tab. The host can read and delete the transcript.
 
-The demo runs in the browser and sends no reminders. It is separate from the thirteen scored test cases.
+The live demo accepts up to seven spoken answers. Use **Add another update** to correct a count or change a promise, or **End the call** when you’re done. It sends no reminders and is separate from the thirteen scored test cases.
 
 ![Setting up a Cogs test call in the browser or by phone](docs/test.png)
 
