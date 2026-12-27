@@ -230,9 +230,11 @@ def answer(client, sound, name="answer.webm"):
     if len(said) >= limit or tries > 2 * limit or moment - datetime.fromisoformat(db.setting("made")) > OPEN:
         hang_up()
         raise db.Invalid("This call has ended.")
+    if not sound:
+        raise db.Invalid("I couldn't hear that. Tap to speak and try again.")
     db.setting("tries", str(tries))
     try:
-        heard = sarvam.hear(client, name, sound) if sound else {"words": ""}
+        heard = sarvam.hear(client, name, sound)
     except sarvam.Trouble as trouble:
         if trouble.code not in (400, 413, 422):
             raise

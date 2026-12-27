@@ -234,6 +234,18 @@ def test_an_iphone_recording_is_named_mp4_and_an_empty_one_is_asked_again(owner,
     assert set(line.files) == {"answer.mp4", "answer.webm"}
 
 
+def test_empty_guest_recording_can_retry_without_spending_a_turn(visitor, line):
+    token = public(visitor, language="Marathi").json()["token"]
+    url = f"/api/talk/{token}/answer?kind=mp4"
+    for _ in range(2 * trial.DEMO_TURNS):
+        response = visitor.post(url, content=b"", headers={"Content-Type": "application/octet-stream"})
+        assert response.status_code == 422 and "Tap to speak" in response.json()["message"]
+    assert not line.files and not line.asked
+    answer = visitor.post(url, content=b"3500", headers={"Content-Type": "application/octet-stream"})
+    assert answer.json()["turn"] == 1 and set(line.files) == {"answer.mp4"}
+    visitor.post(f"/api/talk/{token}/end")
+
+
 def test_demo_shows_the_saved_promise_and_check_time(owner, line):
     line.means["Suresh"] = ({"blocked": 0.95}, {"problem": "Pump stopped", "who": "Suresh", "day": "today", "time": "14:00"})
     token = make(owner, "demo").json()["token"]
