@@ -113,6 +113,16 @@ def test_every_failure_says_what_to_do(fail, words):
         sarvam.hear(stand_in(fail=fail), "a.ogg", b"")
 
 
+def test_cogs_speaks_as_a_man_in_every_language():
+    sent = []
+    sarvam.translate(Box(text=Box(translate=lambda **d: sent.append(d) or Box(translated_text="ठीक है"))), "All right", "Hindi")
+    assert sent[0]["speaker_gender"] == "Male" and set(sarvam.VOICES) == set(sarvam.CODES)
+    assert sarvam.VOICES == {"Hindi": "shubh_hi_customer", "Marathi": "nilesh_mr_conversation",
+                             "Gujarati": "bhavik_gu_conversation", "English": "shubh_en_recovery"}
+    page = Path("templates/landing.html").read_text(encoding="utf-8")
+    assert "बोल रहा हूँ" in page and "रही हूँ" not in page and "rahi hoon" not in Path("agent/prompt.md").read_text(encoding="utf-8")
+
+
 def test_a_translation_that_changes_a_number_is_not_sent():
     says = lambda words: Box(text=Box(translate=lambda **d: Box(translated_text=words)))
     assert sarvam.translate(says("3,000 हो गए"), "3,000 are done", "Hindi") == "3,000 हो गए"

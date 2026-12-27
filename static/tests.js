@@ -25,8 +25,10 @@ if (form) {
   const show = () => {
     const phone = form.elements.way.value === "phone";
     $("phone").hidden = !phone;
-    for (const option of form.elements.case.options) option.disabled = !phone && "phone" in option.dataset;
-    if (form.elements.case.selectedOptions[0].disabled) form.elements.case.selectedIndex = 0;
+    const cases = form.elements.case;
+    for (const option of cases.options) option.disabled = phone ? option.value === "demo" : "phone" in option.dataset;
+    if (cases.selectedOptions[0].disabled) cases.value = "fine";
+    form.querySelector("button[type=submit]").textContent = cases.value === "demo" ? "Create demo link" : "Make the test";
   };
   form.onchange = show;
   show();

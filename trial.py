@@ -27,6 +27,9 @@ WAYS = ("browser", "phone")
 # before: what the step before Plating has finished today.
 # done, lead: the count so far, and how many days before the order is due Plating must finish. The order is due in three days.
 CASES = {
+    "demo": {"title": "Live customer demo", "done": 3000, "before": 3600,
+             "say": "You run plating. Give a total and say if anything is holding up the order. Use made-up details.",
+             "expect": "Speak freely. The sample order updates after each answer."},
     "fine": {"title": "Work is on time", "done": 4000, "say": "4,800 are done in total. Nothing is stopping the work.",
              "expect": "Saves 4,800 and says it is on track.", "good": lambda r: r["status"] == "fine" and r["count"] == 4800},
     "vague": {"title": "Only says it is fine", "done": 3000, "say": "“Sab theek hai, line chal rahi hai.” Give no number, even if asked again.",
@@ -87,6 +90,8 @@ def make(owner, name, language, case, way, phone="", agreed=False):
     if way == "browser" and CASES[case].get("phone_only"):
         raise db.Invalid("This one needs a real phone.")
     if way == "phone":
+        if case == "demo":
+            raise db.Invalid("The live demo runs in the browser only.")
         phone = db.to_e164(phone)
         if not agreed:
             raise db.Invalid("Ask them first, then tick the box.")
@@ -226,7 +231,10 @@ def answer(client, sound):
         reply, ended = "Thank you. I will pass this on.", True
     if ended:
         db.setting("state", "done")
-    return {"heard": heard["words"], "heard_english": heard["english"], "ended": ended, **speak(client, reply, person["language"])}
+    response = {"heard": heard["words"], "heard_english": heard["english"], "ended": ended, **speak(client, reply, person["language"])}
+    if db.setting("case") == "demo":
+        response["order"] = result()["order"]
+    return response
 
 
 def hang_up():
@@ -289,6 +297,11 @@ def result():
     out = {"token": db.FILE.get().stem, "name": person["name"], "language": person["language"], "way": db.setting("way"), "title": case["title"],
            "say": db.setting("say"), "expect": case["expect"], "state": state, "made": made, "talk": talk(), "facts": [], "word": "", "ok": None,
            "old": state == "ready" and moment - made > OPEN}
+    if db.setting("case") == "demo":
+        [order] = db.list_orders()
+        out["order"] = {"item": order["what"], "target": order["target"], "done": order["counts"][STEP]["done"],
+                        "before": order["counts"]["Polishing"]["done"],
+                        "due": today.on(today.step_due(order, STEP, db.get_process()["leads"]), moment.date())}
     if not said:
         return out
     last, promise = said[-1], said[-1]["promise"] or {}
@@ -301,7 +314,15 @@ def result():
              "why": (promise.get("dates") or [{"why": ""}])[-1]["why"], "wrong_person": [a["text"] for a in said] == [intake.STRANGER],
              "stopped": bool(person["stopped_at"]), "ended": state == "done"}
     goes = "Goes to you at once." if last["status"] == "urgent" else "Goes to their manager first, then to you." if need else ""
-    if last["status"] != "failed" and state == "done":
+    if "order" in out:
+        follow = next((item for item in view["following"] if item["id"] == last["id"]), None)
+        action = need["why"] if need else follow["next"] if follow else ""
+        if state == "talking" and last["status"] != "urgent":
+            action = "Waiting for your answer."
+        out["order"].update(status="Calls stopped" if found["stopped"] else today.WORDS[last["status"]],
+                            fact=last["text"], promise=f"{promise['who']} by {today.when(promise['by'], at)}" if promise else "",
+                            action="" if found["stopped"] or found["wrong_person"] else action)
+    elif last["status"] != "failed" and state == "done":
         out["ok"] = bool(case["good"](found))
     return {**out, "word": "Calls stopped" if found["stopped"] else today.WORDS[last["status"]], "facts": list(filter(None, [
         last["text"], f"Count at {STEP}: {today.count(count)} of 5,000.",

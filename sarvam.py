@@ -16,8 +16,10 @@ import judge
 
 HEAR, JUDGE, READ, TRANSLATE, SPEAK = "saaras:v4", "sarvam-prism", "sarvam-105b-conversations", "mayura:v1", "bulbul:v4-flash"
 CODES = {"Hindi": "hi-IN", "Marathi": "mr-IN", "Gujarati": "gu-IN", "English": "en-IN"}
-VOICES = {"Hindi": "kavya_hi_conversational", "Marathi": "ishita_mr_conversational", "Gujarati": "pooja_gu_conversational",
-          "English": "roopa_en_conversational"}
+# One man's voice in each language, because Monish wants Cogs to be male. translate() must match it: "bol raha hoon".
+# Their pitch was measured on 26 Dec. The name is no proof: dev_en_conversational sounds like a woman.
+VOICES = {"Hindi": "shubh_hi_customer", "Marathi": "nilesh_mr_conversation", "Gujarati": "bhavik_gu_conversation",
+          "English": "shubh_en_recovery"}
 # Shop-floor words to listen for. One fixed list for every recording, so it never gives an answer away.
 WORDS = ["casting", "polishing", "plating", "stone setting", "packing", "furnace", "billet", "rolling", "bearing",
          "shear", "dispatch", "chemical", "maal", "piece", "tonne", "lathe", "milling", "grinding",
@@ -87,7 +89,7 @@ def translate(client, text, language):
         return text
     try:
         said = ask(client.text.translate, input=text, source_language_code="en-IN", target_language_code=code,
-                   model=TRANSLATE, mode="classic-colloquial", numerals_format="international").translated_text or ""
+                   model=TRANSLATE, mode="classic-colloquial", speaker_gender="Male", numerals_format="international").translated_text or ""
     except Trouble:
         return text
     digits = lambda words: sorted(re.findall(r"\d+", words.replace(",", "")))

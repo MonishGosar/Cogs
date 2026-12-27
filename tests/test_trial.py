@@ -136,6 +136,46 @@ def test_there_is_a_limit_for_one_day(owner, line, monkeypatch):
 
 # --- In the browser ---
 
+def test_demo_checks_a_live_answer_without_scoring_it(owner, visitor, line):
+    line.means["4500"] = ({}, {"done": 4500, "counted": "total"})
+    assert make(visitor, "demo").status_code == 403
+    token = make(owner, "demo").json()["token"]
+    page = visitor.get(f"/talk/{token}").text
+    assert "Sample order" in page and "3,000" in page and "3,600" in page
+    assert "No reminders or alerts" in page and "4,500" not in page
+    assert visitor.post(f"/api/talk/{token}/start").json()["sound"]
+    reply = visitor.post(f"/api/talk/{token}/answer", content=b"4500").json()
+    assert not reply["ended"] and reply["sound"]
+    assert "Polishing has finished only 3,600" in reply["english"]
+    assert reply["order"]["status"] == "Not clear"
+    assert reply["order"]["done"] == 4500 and reply["order"]["before"] == 3600
+    visitor.post(f"/api/talk/{token}/end")
+    assert outcome(owner, token)["ok"] is None
+    assert "As expected" not in owner.get("/tests").text
+    assert "4,500" not in visitor.get(f"/talk/{token}").text
+    assert visitor.post(f"/api/talk/{token}/start").status_code == 422
+
+
+def test_demo_shows_the_saved_promise_and_check_time(owner, line):
+    line.means["Suresh"] = ({"blocked": 0.95}, {"problem": "Pump stopped", "who": "Suresh", "day": "today", "time": "14:00"})
+    token = make(owner, "demo").json()["token"]
+    owner.post(f"/api/talk/{token}/start")
+    reply = owner.post(f"/api/talk/{token}/answer", content=b"Pump stopped. Suresh will fix it by 2 pm today").json()
+    assert reply["order"]["promise"] == "Suresh by 2 pm"
+    assert reply["order"]["action"] == "Checking at 2:15 pm"
+    assert reply["order"]["done"] == 3000 and reply["ended"]
+
+
+def test_live_demo_cannot_dial_even_for_an_authorised_host(owner, phone):
+    assert ring(owner, "demo").status_code == 422 and not phone.rung
+
+
+def test_host_can_leave_sample_to_present_demo(owner, line):
+    owner.get("/sample/moulding")
+    assert "Leave the sample" in owner.get("/tests").text
+    assert "Create demo link" in owner.get("/mine?view=tests").text
+
+
 def test_a_friend_talks_without_signing_in(owner, visitor, line):
     line.means["4800"] = ({}, {"done": 4800, "counted": "total"})
     token = make(owner).json()["token"]

@@ -11,11 +11,11 @@
 {% set need = samples[first].needs | first %}
 {# The example call. Each line has its own sound file, so the line being spoken can be marked. #}
 {% set call = (
-  (brand, "नमस्ते रफ़ीक जी। मैं आपकी फ़ैक्टरी की AI असिस्टेंट बोल रही हूँ। ब्लो मोल्डिंग में अब तक कुल कितने कैन बने?", "Hello Rafiq. I'm your factory's AI assistant. How many cans are made at blow moulding so far?"),
+  (brand, "नमस्ते रफ़ीक जी। मैं आपकी फ़ैक्टरी की AI असिस्टेंट बोल रहा हूँ। ब्लो मोल्डिंग में अब तक कुल कितने कैन बने?", "Hello Rafiq. I'm your factory's AI assistant. How many cans are made at blow moulding so far?"),
   ("Rafiq", "5,200 बने हैं। लेकिन 10 बजे से मोल्ड 2 का पानी बंद है।", "5,200 are made. But the water to Mould 2 has been off since 10."),
   (brand, "इसे कौन ठीक करेगा, और कब तक?", "Who will fix it, and by when?"),
   ("Rafiq", "प्रकाश करेगा। 2 बजे तक हो जाएगा।", "Prakash will. It'll be done by 2."),
-  (brand, "ठीक है। मैं प्रकाश जी से भी पूछ लेती हूँ।", "All right. I'll ask Prakash too."),
+  (brand, "ठीक है। मैं प्रकाश जी से भी पूछ लेता हूँ।", "All right. I'll ask Prakash too."),
 ) %}
 
 {% block body %}
@@ -44,6 +44,7 @@
           <li class="{{ 'ours' if who == brand }}"><b>{{ who }}</b><p lang="hi">{{ words }}</p><small>{{ english }}</small></li>
           {% endfor %}
         </ol>
+        <p class="problem" id="silent" role="alert" hidden>The sound could not play. Check your internet and press Play again. The words are above.</p>
       </section>
     </div>
     <p class="aside true">This is an example. Sarvam made both voices, and the factory is made up. Phone calls to real people aren’t live yet.</p>

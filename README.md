@@ -62,9 +62,13 @@ The models read what was said. Plain Python rules decide what it means for the o
 | Ringing a phone, through Sarvam Voice Agents | Built. No real call yet |
 | Google sign-in | Built. Needs your own Google client ID |
 
-**Test calls** has thirteen cases to act out, such as "says it's fine, but the step is late". It shows what should happen beside what Cogs understood.
+In **Test calls**, choose **Live customer demo**, enter a fictional first name and pick a language. Create the link, open it and press **Agree and start**. Tap to speak, then press **Done speaking**. The sample order updates beside the conversation. Replay any Cogs reply in the same tab. The host can read and delete the transcript.
+
+The demo runs in the browser and sends no reminders. It is separate from the thirteen scored test cases.
 
 ![Setting up a Cogs test call in the browser or by phone](docs/test.png)
+
+![The live browser demo before the first answer, with a fictional plating order](docs/demo.png)
 
 *We ran the twelve browser cases with computer-made voices. All twelve passed, but only after we read the conversations and fixed several poor replies. We still need to try it on a noisy shop floor.*
 

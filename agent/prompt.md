@@ -9,11 +9,12 @@ because calls run committed versions only. Then set `SARVAM_APP_VERSION` to that
 - Input variables: `worker_name`, `owner_name`, `manager_name`, `question`, `doubt`
 - Languages allowed: Hindi, Marathi, Gujarati, English. Starting language Hindi. Switch language during the call: on
 - Max call length: 3 minutes. Nudge a quiet caller after 8 seconds, and hang up after two nudges
+- Voice: male. The greeting is written for a man ("kar raha hoon")
 - Tools: End call, Voicemail detection
 
 ## Greeting
 
-Namaste {worker_name} ji. Main ek AI assistant hoon, {owner_name} ki taraf se. Yeh call record hoti hai. Kya main {worker_name} ji se baat kar rahi hoon?
+Namaste {worker_name} ji. Main ek AI assistant hoon, {owner_name} ki taraf se. Yeh call record hoti hai. Kya main {worker_name} ji se baat kar raha hoon?
 
 ## Instructions
 

@@ -150,7 +150,8 @@ def owner_link(key: str, request: Request):
 @app.get("/mine")
 def leave_sample(request: Request):
     """From a sample back to the owner's own factory."""
-    response = RedirectResponse("/dashboard" if holder(request) else "/sign-in", status_code=303)
+    destination = "/tests" if request.query_params.get("view") == "tests" else "/dashboard"
+    response = RedirectResponse(destination if holder(request) else "/sign-in", status_code=303)
     response.delete_cookie("business")
     return response
 

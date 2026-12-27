@@ -5,12 +5,14 @@ const button = $("talk"), { token, brand } = button.dataset;
 const player = new Audio();
 const LONGEST = 28000;  // Sarvam reads up to 30 seconds
 let microphone, recorder, stopper, step = "start";
+let finishAudio;
 
 function show(name, title, label) {
   step = name;
   $("headline").textContent = title;
   button.textContent = label;
   button.disabled = name === "wait";
+  for (const replay of $("said").querySelectorAll("button")) replay.disabled = name === "listen" || name === "wait";
 }
 
 function fail(message) {
@@ -29,7 +31,20 @@ function line(who, words, english) {
     row.append(small);
   }
   $("said").append(row);
-  row.scrollIntoView({ block: "nearest" });
+  $("said").scrollTop = $("said").scrollHeight;
+  return row;
+}
+
+function updateOrder(order) {
+  if (!order || !$("plated")) return;
+  $("plated").value = order.done;
+  $("done").textContent = order.done.toLocaleString("en-IN");
+  $("status").textContent = order.status;
+  $("fact").textContent = order.fact;
+  for (const key of ["promise", "action"]) {
+    $(key).hidden = !order[key];
+    $(key).textContent = order[key];
+  }
 }
 
 async function post(what, body) {
@@ -44,40 +59,73 @@ async function post(what, body) {
   return data;
 }
 
+// Only the AI's replies can be replayed. They stay in this tab.
+function play(row, sound) {
+  finishAudio?.();
+  return new Promise((resolve) => {
+    const finish = (error) => {
+      if (finishAudio !== finish) return;
+      finishAudio = null;
+      player.pause();
+      row.classList.remove("speaking");
+      if (error) fail("The sound didn’t play. Tap Replay or read the words below.");
+      resolve();
+    };
+    finishAudio = finish;
+    player.onended = () => finish();
+    player.onerror = () => finish(true);
+    row.classList.add("speaking");
+    player.src = `data:audio/mpeg;base64,${sound}`;
+    player.play().catch(() => finish(true));
+  });
+}
+
 async function say({ said, english, sound }) {
-  line(brand, said, english);
+  const follow = $("said").childElementCount && english.includes("?");
+  const row = line(follow ? `${brand} · Follow-up` : brand, said, english);
+  row.className = "agent";
+  const replay = document.createElement("button");
+  replay.className = "quiet";
+  replay.textContent = "Replay";
+  replay.onclick = () => { $("problem").hidden = true; play(row, sound); };
+  row.querySelector("b").append(replay);
+  $("said").scrollTop = $("said").scrollHeight;
   show("wait", `${brand} is speaking.`, "Listen first");
-  player.src = `data:audio/mpeg;base64,${sound}`;
-  try {
-    await player.play();
-    await new Promise((done) => { player.onended = player.onerror = done; });
-  } catch { /* no sound: the words are on the page */ }
+  await play(row, sound);
 }
 
 const yourTurn = () => show("answer", "Your turn.", "Tap to speak");
 
 async function start() {
+  if (!window.MediaRecorder) {
+    fail("This browser cannot record audio. Open the link in a browser with microphone support.");
+    return;
+  }
+  show("wait", "Allow microphone access.", "One moment");
   try {
     microphone = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch {
     fail("The microphone is off. Allow it for this page in your browser, then try again.");
+    show("start", "Ready to talk?", "Try again");
     return;
   }
-  player.play().catch(() => {});  // iPhones allow sound later only if it was asked for during a tap
   show("wait", "Calling.", "One moment");
   try {
     const first = await post("start");
     $("notice").hidden = true;
+    if ($("plated")) $("brief").hidden = true;
     $("end").hidden = false;
     await say(first);
     if (step !== "over") yourTurn();
   } catch (error) {
+    microphone.getTracks().forEach((track) => track.stop());
     fail(error.message);
     show("start", "Ready to talk?", "Try again");
   }
 }
 
 function listen() {
+  finishAudio?.();
   const parts = [];
   recorder = new MediaRecorder(microphone, { audioBitsPerSecond: 32000 });
   recorder.ondataavailable = ({ data }) => parts.push(data);
@@ -91,8 +139,11 @@ async function answer(sound) {
   show("wait", `${brand} is thinking.`, "One moment");
   try {
     const reply = await post("answer", sound);
+    if (step === "over") return;
     line("You", reply.heard, reply.heard_english);
+    updateOrder(reply.order);
     await say(reply);
+    if (step === "over") return;
     if (reply.ended) over("The call has ended. Thank you.");
     else if (step !== "over") yourTurn();
   } catch (error) {
@@ -103,8 +154,9 @@ async function answer(sound) {
 }
 
 function over(title) {
-  step = "over";
-  $("headline").textContent = title;
+  finishAudio?.();
+  clearTimeout(stopper);
+  show("over", title, "");
   button.hidden = $("end").hidden = true;
   microphone?.getTracks().forEach((track) => track.stop());
 }
@@ -112,11 +164,12 @@ function over(title) {
 button.onclick = () => {
   $("problem").hidden = true;
   if (step === "start") start();
-  else if (step === "answer") listen();
+  else if (step === "answer") {
+    try { listen(); } catch { fail("Couldn’t start recording. Check your microphone and try again."); }
+  }
   else if (step === "listen") recorder.stop();
 };
 $("end").onclick = () => {
-  player.pause();
   over("You ended the call.");
   post("end").catch(() => {});
 };

@@ -8,15 +8,15 @@
   <h1 id="headline">{% if judged %}{{ parts.lines([say(judged | selectattr("ok") | list | length, "test", "tests") ~ " of " ~ say(judged | length) | lower ~ " went as expected."]) }}{% else %}{{ parts.lines(["Test it with real voices."]) }}{% endif %}</h1>
 </header>
 <main class="wide" id="tests" data-running="{{ 'yes' if running else 'no' }}">
-  <p class="lead">You or a friend acts out one case, such as “says it is fine, but the step is late”. {{ brand }} asks the questions, and this page shows whether it understood. Each test uses a made-up workshop, so your own orders don't change.</p>
+  <p class="lead">In a live browser demo, you speak to {{ brand }} and see the order update after each answer. The workshop is made up. Nobody gets a phone call.</p>
   {% if allowed %}
   <details class="card add" open>
-    <summary><b>New test</b></summary>
+    <summary><b>Start a demo or test a case</b></summary>
     <form id="new">
       <div class="fields">
         <label><span>Who will talk?</span><input name="name" autocomplete="off" placeholder="First name"></label>
         <label><span>Language</span><select name="language">{% for language in languages %}<option>{{ language }}</option>{% endfor %}</select></label>
-        <label class="case"><span>What will they act out?</span><select name="case">{% for key, case in cases.items() %}<option value="{{ key }}"{% if case.phone_only %} data-phone{% endif %}>{{ case.title }}</option>{% endfor %}</select></label>
+        <label class="case"><span>Choose a conversation</span><select name="case">{% for key, case in cases.items() %}<option value="{{ key }}"{% if case.phone_only %} data-phone{% endif %}>{{ case.title }}</option>{% endfor %}</select></label>
       </div>
       <fieldset class="ways">
         <legend>How?</legend>
@@ -29,7 +29,7 @@
         <label class="tick"><input type="checkbox" name="agreed"> <span>They agreed to get this call from an AI, and know that it is recorded.</span></label>
       </div>
       <p class="problem" role="alert" hidden></p>
-      <button class="button" type="submit">Make the test</button>
+      <button class="button" type="submit">Create demo link</button>
     </form>
     {% if here %}<p class="aside">{{ brand }} is running on this computer, so browser links open only here. Friends can sit next to you and use this computer. Once {{ brand }} is online, links work on any phone.</p>{% endif %}
   </details>
@@ -44,8 +44,9 @@
           <summary><span class="who"><b>{{ test.title }}</b> <span>{{ test.name }}, {{ test.language }}</span></span>
             <span class="{{ 'badge' if test.ok is not none }}{{ ' stuck' if test.ok is false }}">{% if test.ok %}As expected{% elif test.ok is false %}Not as expected{% elif test.state == "ready" %}{{ "Link has expired" if test.old else "Ready to talk" }}{% elif test.state == "talking" %}Talking now{% elif test.state in words %}{{ words[test.state] }}{% else %}{{ test.word or "Ended without an answer" }}{% endif %}</span></summary>
           <dl class="facts">
-            <div><dt>Say this</dt><dd>{{ test.say }}</dd></div>
-            <div><dt>What should happen</dt><dd>{{ test.expect }}</dd></div>
+            {% if test.order %}<div><dt>Live browser demo</dt><dd>{{ test.say }} This demo is unscored.</dd></div>
+            {% else %}<div><dt>Say this</dt><dd>{{ test.say }}</dd></div>
+            <div><dt>What should happen</dt><dd>{{ test.expect }}</dd></div>{% endif %}
             {% if test.facts %}<div><dt>What it understood</dt><dd><b>{{ test.word }}.</b> {{ test.facts | join(" ") }}</dd></div>{% endif %}
             {% if test.problem %}<div><dt>Problem</dt><dd>{{ test.problem }}</dd></div>{% endif %}
           </dl>
@@ -64,12 +65,12 @@
   {% elif me %}
   <p class="problem">This account can't make test calls yet. Add its email to CALL_ACCOUNTS on the server. Calls cost money, so signing in is not enough.</p>
   {% else %}
-  <p><a href="/mine">Sign in</a> to make a test. Nobody can ring a phone from the demo.</p>
+  <p>{% if known %}<a href="/mine?view=tests">Leave the sample to open your test calls</a>{% else %}Ask your host for a private demo link. <a href="/mine">Sign in</a> to create one with an approved account.{% endif %}</p>
   {% endif %}
 
   <section class="group">
     <h2>What can be acted out</h2>
-    <ul class="rows">{% for case in cases.values() %}<li class="row"><span><b>{{ case.title }}</b> <span class="said">{{ case.expect }}</span></span>{% if case.phone_only %}<span class="aside">Phone only</span>{% endif %}</li>{% endfor %}</ul>
+    <ul class="rows">{% for key, case in cases.items() if key != "demo" %}<li class="row"><span><b>{{ case.title }}</b> <span class="said">{{ case.expect }}</span></span>{% if case.phone_only %}<span class="aside">Phone only</span>{% endif %}</li>{% endfor %}</ul>
   </section>
   {% if allowed and missing %}
   <section class="group">

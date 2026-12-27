@@ -3,20 +3,43 @@
 {% block title %}Test call | {{ brand }}{% endblock %}
 {% block body %}
 <header class="wide plain">
-  <nav class="topline"><span class="name">{{ brand }}</span> <span class="tag">Test</span></nav>
+  <nav class="topline"><span class="name">{{ brand }}</span> <span class="tag">{{ "Live browser demo" if test.order else "Test" }}</span></nav>
   <h1 id="headline" aria-live="polite">{% if test.way == "browser" and test.state == "ready" and not test.old %}Hello {{ test.name }}. Ready to talk?{% else %}This link has been used or is too old.{% endif %}</h1>
 </header>
-<main class="wide talking">
+<main class="wide talking{{ ' demo-call' if test.order }}">
   {% if test.way == "browser" and test.state == "ready" and not test.old %}
-  <section class="card">
-    <p class="aside">Act this out, in {{ test.language }} and in your own words</p>
-    <p class="what">{{ test.say }}</p>
+  <section class="conversation">
+    <div class="card" id="brief">
+      <p class="aside">{{ "Speak in " if test.order else "Act this out in " }}{{ test.language }} in your own words.</p>
+      <p class="what">{{ test.say }}</p>
+    </div>
+    <p id="notice">You will be talking to an AI. Your browser records each answer for Sarvam to transcribe. {{ brand }} saves the text for the host to read, but does not keep your recording.</p>
+    <div class="call-controls">
+      <button class="button" type="button" id="talk" data-token="{{ test.token }}" data-brand="{{ brand }}">Agree and start</button>
+      <button class="quiet" type="button" id="end" hidden>End the call</button>
+    </div>
+    <p class="problem" id="problem" role="alert" hidden></p>
+    <ol class="said-so-far" id="said" aria-live="polite"></ol>
   </section>
-  <p id="notice">You will be talking to an AI. Sarvam turns your voice into text. {{ brand }} saves the text for this test, but not the recording.</p>
-  <button class="button" type="button" id="talk" data-token="{{ test.token }}" data-brand="{{ brand }}">Agree and start</button>
-  <p class="problem" id="problem" role="alert" hidden></p>
-  <ol class="said-so-far" id="said" aria-live="polite"></ol>
-  <button class="quiet" type="button" id="end" hidden>End the call</button>
+  {% if test.order %}
+  <aside class="call-order">
+    <p class="aside">Sample order · {{ test.order.item | capitalize }}</p>
+    <h2>Plating is due {{ test.order.due }}</h2>
+    <div class="totals">
+      <p>Polished <b>{{ "{:,}".format(test.order.before) }}</b></p>
+      <p>Plated <b id="done">{{ "{:,}".format(test.order.done) }}</b></p>
+      <p>Ordered <b>{{ "{:,}".format(test.order.target) }}</b></p>
+    </div>
+    <progress aria-label="Plating progress" id="plated" max="{{ test.order.target }}" value="{{ test.order.done }}"></progress>
+    <div class="saved" aria-live="polite">
+      <h2 id="status">Before the call</h2>
+      <p id="fact">These are the starting counts. Your answers will update this order.</p>
+      <p id="promise" hidden></p>
+      <p id="action" hidden></p>
+    </div>
+    <p class="aside">No reminders or alerts go out in this demo.</p>
+  </aside>
+  {% endif %}
   {% else %}
   <p>Ask the person who sent it for a new one.</p>
   {% endif %}

@@ -116,6 +116,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - Landing copy follows Monish's content-writer skill: one idea per sentence, no em dashes, nothing that needs a second read.
 - The first question on the landing page says whether real calls work. Update it in the same commit that changes the answer (M2 calls, M4 test results).
 - The product name is `brand` in `app.py`, because it may still change.
+- Cogs always speaks in a male voice in every language. Keep the browser voices, translation gender, landing audio and phone agent voice consistent.
 
 ## Lines we hold
 
