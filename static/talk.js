@@ -1,7 +1,22 @@
 // A call in the browser. We speak, the person taps to answer, and taps again when they are done.
 
 const $ = (id) => document.getElementById(id);
-const button = $("talk"), { token, brand } = button.dataset;
+const button = $("talk"), { brand } = button.dataset;
+let token = button.dataset.token;
+const language = $("language");
+if (language) {
+  $("share").onclick = async () => {
+    const link = new URL("/tests", location.origin);
+    link.searchParams.set("language", language.value);
+    try {
+      await navigator.clipboard.writeText(link.href);
+      $("share").textContent = "Link copied";
+    } catch {
+      window.prompt("Copy this demo link", link.href);
+    }
+  };
+  language.onchange = () => { $("share").textContent = "Copy demo link"; };
+}
 const player = new Audio();
 const LONGEST = 28000;  // Sarvam reads up to 30 seconds
 let microphone, recorder, stopper, step = "start";
@@ -49,12 +64,18 @@ function updateOrder(order) {
 
 async function post(what, body) {
   let answer, data;
+  const opening = language && what === "start";
   try {
-    answer = await fetch(`/api/talk/${token}/${what}`, { method: "POST", body, headers: { "Content-Type": "application/octet-stream" } });
+    answer = await fetch(opening ? "/api/demo/start" : `/api/talk/${token}/${what}`, {
+      method: "POST",
+      body: opening ? JSON.stringify({ language: language.value, agreed: true }) : body,
+      headers: { "Content-Type": opening ? "application/json" : "application/octet-stream" },
+    });
     data = await answer.json();
   } catch {
     throw new Error("No internet right now. Please try again.");
   }
+  if (language && answer.status === 404) throw new Error("This call has ended.");
   if (!answer.ok) throw new Error(data.message);
   return data;
 }
@@ -111,8 +132,13 @@ async function start() {
     return;
   }
   show("wait", "Calling.", "One moment");
+  if (language) language.disabled = true;
   try {
     const first = await post("start");
+    if (language) {
+      token = first.token;
+      $("limit").hidden = true;
+    }
     $("notice").hidden = true;
     if ($("plated")) $("brief").hidden = true;
     $("end").hidden = false;
@@ -120,6 +146,7 @@ async function start() {
     if (step !== "over") yourTurn();
   } catch (error) {
     microphone.getTracks().forEach((track) => track.stop());
+    if (language) language.disabled = false;
     fail(error.message);
     show("start", "Ready to talk?", "Try again");
   }

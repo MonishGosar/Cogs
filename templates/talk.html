@@ -3,25 +3,51 @@
 {% block title %}Test call | {{ brand }}{% endblock %}
 {% block body %}
 <header class="wide plain">
+  {% if guest %}
+  {{ parts.nav(page, sample, known) }}
+  <h1 id="headline" aria-live="polite">Talk to {{ brand }}.</h1>
+  {% else %}
   <nav class="topline"><span class="name">{{ brand }}</span> <span class="tag">{{ "Live browser demo" if test.order else "Test" }}</span></nav>
   <h1 id="headline" aria-live="polite">{% if test.way == "browser" and test.state == "ready" and not test.old %}Hello {{ test.name }}. Ready to talk?{% else %}This link has been used or is too old.{% endif %}</h1>
+  {% endif %}
 </header>
 <main class="wide talking{{ ' demo-call' if test.order }}">
   {% if test.way == "browser" and test.state == "ready" and not test.old %}
   <section class="conversation">
     <div class="card" id="brief">
+      {% if guest %}
+      <p class="what">You’re Ravi, in charge of plating. Yesterday’s total was 3,000 necklaces. Tell {{ brand }} how many are ready now and what’s holding up the rest.</p>
+      {% if voice %}
+      <p class="aside">Use made-up details. Give up to {{ test.limit }} answers. No account or phone number needed.</p>
+      <div class="call-controls">
+        <label for="language">Speak in</label>
+        <select id="language">{% for lang in languages %}<option{% if lang == test.language %} selected{% endif %}>{{ lang }}</option>{% endfor %}</select>
+        <button class="quiet" id="share" type="button">Copy demo link</button>
+      </div>
+      {% endif %}
+      {% else %}
       <p class="aside">{{ "Speak in " if test.order else "Act this out in " }}{{ test.language }} in your own words.</p>
       <p class="what">{{ test.say }}</p>
       {% if test.order %}<p class="aside">You can give up to {{ test.limit }} answers. End the call whenever you like.</p>{% endif %}
+      {% endif %}
     </div>
+    {% if guest and voice %}
+    <p id="notice">You’ll speak to an AI. Your microphone records each answer for Sarvam to transcribe. {{ brand }} deletes the text from its server when the demo ends or after {{ minutes }} minutes.</p>
+    {% elif not guest %}
     <p id="notice">You will be talking to an AI. Your browser records each answer for Sarvam to transcribe. {{ brand }} saves the text for the host to read, but does not keep your recording.</p>
+    {% endif %}
+    {% if guest and not voice %}
+    <p>Live voice is unavailable. <a href="/#heard">Listen to the example call</a> or <a href="/dashboard">explore the sample factory</a>.</p>
+    {% else %}
     <div class="call-controls">
       <button class="button" type="button" id="talk" data-token="{{ test.token }}" data-brand="{{ brand }}">Agree and start</button>
       <button class="quiet" type="button" id="end" hidden>End the call</button>
       {% if test.order %}<span class="aside" id="turn" aria-live="polite" hidden><span id="turn-number"></span> of {{ test.limit }} answers</span>{% endif %}
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
+    {% if guest %}<p class="aside" id="limit">Guests share {{ daily }} conversations a day. The limit resets at midnight in India. <a href="/#heard">Hear an example</a> anytime.</p>{% endif %}
     <ol class="said-so-far" id="said" aria-live="polite"></ol>
+    {% endif %}
   </section>
   {% if test.order %}
   <aside class="call-order">
@@ -43,8 +69,8 @@
   </aside>
   {% endif %}
   {% else %}
-  <p>Ask the person who sent it for a new one.</p>
+  <p>Ask the person who sent it for a new one or <a href="/tests">try the guest demo</a>.</p>
   {% endif %}
 </main>
 {% endblock %}
-{% block script %}{% if test.way == "browser" and test.state == "ready" and not test.old %}<script src="/static/talk.js"></script>{% endif %}{% endblock %}
+{% block script %}{% if test.way == "browser" and test.state == "ready" and not test.old and (not guest or voice) %}<script src="/static/talk.js"></script>{% endif %}{% endblock %}

@@ -163,8 +163,12 @@ def test_saying_no_at_google_is_fine(world):
     assert "nothing was connected" in come_back(browser(), world, code="").text
 
 
-def test_without_keys_the_page_says_so(visitor):
-    assert "isn’t set up" in visitor.get("/sign-in").text or "isn't set up" in visitor.get("/sign-in").text
+def test_without_keys_old_sign_in_links_open_the_demo(visitor):
+    for path in ("/sign-in", "/mine"):
+        result = visitor.get(path)
+        assert result.url.path == "/dashboard" and "Sample" in result.text
+        assert "Sign in" not in result.text and "Set up your own factory" not in result.text
+        assert visitor.post("/api/orders", json={}).status_code == 403
     assert visitor.get("/auth/start/google", follow_redirects=False).status_code == 400
 
 

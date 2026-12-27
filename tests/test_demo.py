@@ -103,7 +103,14 @@ def test_the_moulding_plant_tells_one_true_story():
         assert not any(o["clash"] for o in build(second, "moulding")["orders"] + demo.build(1000 + second, "moulding", later=1000)["orders"])
 
 
-PAGES = ("/", "/dashboard", "/today", "/orders", "/team", "/steps", "/apps", "/sign-in")
+PAGES = ("/", "/dashboard", "/today", "/orders", "/team", "/steps", "/apps", "/sign-in", "/tests")
+
+
+def test_no_setup_or_sign_in_dead_ends_in_demo_mode(visitor):
+    for path in PAGES:
+        page = visitor.get(path).text
+        assert 'href="/mine"' not in page and 'href="/sign-in"' not in page
+        assert "Sign in" not in page and "Set up my factory" not in page
 
 
 def test_every_link_opens(visitor):

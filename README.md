@@ -38,7 +38,7 @@ uvicorn app:app
 
 Open http://localhost:8000 and press **Try the demo**. The demo is a made-up blow moulding plant and needs no keys.
 
-To talk to Cogs yourself, copy `.env.example` to `.env`, add your `SARVAM_API_KEY`, and restart. Then open **Sign in**, press **Use it on this computer**, and go to **Test calls**.
+To talk to Cogs locally, copy `.env.example` to `.env`, add your `SARVAM_API_KEY`, restart and open **Test calls**.
 
 ## How it uses Sarvam
 
@@ -62,7 +62,9 @@ The models read what was said. Plain Python rules decide what it means for the o
 | Ringing a phone, through Sarvam Voice Agents | Built. No real call yet |
 | Google sign-in | Built. Needs your own Google client ID |
 
-In **Test calls**, choose **Live customer demo**, enter a fictional first name and pick a language. Create the link, open it and press **Agree and start**. Tap to speak, then press **Done speaking**. The sample order updates beside the conversation. Replay any Cogs reply in the same tab. The host can read and delete the transcript.
+[Talk to Cogs](https://cogs-mc2a.onrender.com/tests) without signing in. Choose a language and press **Agree and start**. Tap to speak, then press **Done speaking**. Use **Copy demo link** to share a fresh conversation in that language. Guests share ten starts a day, resetting at midnight in India. Each guest transcript clears from the server at the end or after twenty minutes.
+
+Approved hosts can also create private test links in **Test calls**. The host can read and delete those transcripts.
 
 The live demo accepts up to seven spoken answers. Use **Add another update** to correct a count or change a promise, or **End the call** when you’re done. It sends no reminders and is separate from the thirteen scored test cases.
 

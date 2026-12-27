@@ -25,7 +25,8 @@
       <a class="name" href="/">{{ brand }}</a>
       <a class="far" href="#how">How it works</a>
       <a class="far" href="#questions">Questions</a>
-      <a href="/mine">{{ "My factory" if known else "Sign in" }}</a>
+      {% if known or can_sign_in %}<a href="/mine">{{ "My factory" if known else "Sign in" }}</a>
+      {% else %}<a href="/sample/{{ first }}">Open demo</a>{% endif %}
     </nav>
     <div class="hero">
       <div class="intro">
@@ -33,7 +34,8 @@
         <p class="lead">It asks every department how the order is going, in their own language. It writes down who promised what, and checks on time. You hear only about what it can’t settle.</p>
         <div class="starts">
           {% if known %}<a class="button" href="/mine">Open my factory</a> <a class="button line" href="/sample/{{ first }}">Try the demo</a>
-          {% else %}<a class="button" href="/sample/{{ first }}">Try the demo</a> <a class="button line" href="/sign-in">Set up my factory</a>{% endif %}
+          {% elif can_sign_in %}<a class="button" href="/sample/{{ first }}">Try the demo</a> <a class="button line" href="/sign-in">Set up my factory</a>
+          {% else %}<a class="button" href="/tests">Talk to {{ brand }}</a> <a class="button line" href="/sample/{{ first }}">Explore the factory</a>{% endif %}
         </div>
       </div>
       <section class="heard" id="heard" aria-label="An example call">
@@ -48,7 +50,7 @@
       </section>
     </div>
     <p class="aside true">This is an example. Sarvam made both voices, and the factory is made up. Phone calls to real people aren’t live yet.
-      <a href="{{ '/mine?view=tests' if known else '/tests' }}">Try a live browser call</a> with a private link from your host.</p>
+      <a href="{{ '/mine?view=tests' if known else '/tests' }}">Try a live browser call</a>{% if not known %} without signing in{% endif %}.</p>
   </div>
 </header>
 

@@ -1,6 +1,6 @@
 """The web app. Run: uvicorn app:app --reload
 
-Until someone signs in, every page shows a made-up factory, and nothing can be saved or called.
+Guests see a made-up factory and can try a limited browser conversation.
 """
 import hashlib
 import hmac
@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 import connectors
 import db
 import demo
+import guest
 import people
 import sarvam
 import signin
@@ -160,6 +161,8 @@ def leave_sample(request: Request):
 
 @app.get("/sign-in")
 def sign_in_page(request: Request):
+    if not signin.ready("google") and not is_here(request):
+        return RedirectResponse("/dashboard" if holder(request) else f"/sample/{demo.FIRST}", status_code=303)
     return sign_in(request)
 
 
@@ -307,7 +310,8 @@ def forget_round(response):
 def page(request, name, template=None, **data):
     me = account(request)
     return templates.TemplateResponse(request, f"{template or name}.html", {
-        "page": name, "me": me, "sample": not me and name in SCREENS, "known": bool(holder(request)), **data})
+        "page": name, "me": me, "sample": not me and name in SCREENS, "known": bool(holder(request)),
+        "can_sign_in": signin.ready("google") or is_here(request), **data})
 
 
 @app.get("/")
@@ -353,6 +357,11 @@ def steps_page(request: Request):
 @app.get("/tests")
 def tests_page(request: Request):
     """Real voices, one case at a time."""
+    language = request.query_params.get("language")
+    if not holder(request) or language in db.LANGUAGES:
+        sample = guest.preview(language if language in db.LANGUAGES else "Hindi")
+        return page(request, "tests", "talk", guest=True, test=sample, voice=bool(os.getenv("SARVAM_API_KEY")),
+                    daily=guest.DAILY, minutes=guest.MINUTES)
     me = may_call(request)
     client = sarvam.connect() if me and os.environ.get("SARVAM_API_KEY") and not sarvam.missing() else None
     tests = trial.results(me["file"], client) if me else []
@@ -423,6 +432,25 @@ def start_round(request: Request):
     return response
 
 
+@app.post("/api/demo/start")
+def start_demo(language: str = Body(embed=True, max_length=20), agreed: bool = Body(False)):
+    """The public demo can only speak in this tab. Never accept a recipient or a case."""
+    if not agreed or language not in db.LANGUAGES:
+        raise db.Invalid("Choose a language and agree to start.")
+    if not os.getenv("SARVAM_API_KEY"):
+        raise HTTPException(503, "Voice is unavailable. You can still explore the sample factory.")
+    try:
+        available = guest.reserve(trial.now().date())
+    except Exception:
+        raise HTTPException(503, "We couldn't check today's demo limit. Please try again later.") from None
+    if not available:
+        raise HTTPException(429, "All ten guest conversations have been used today. Try again after midnight in India.")
+    try:
+        return guest.Conversation().start(sarvam.connect(), language)
+    except sarvam.Trouble:
+        raise HTTPException(503, "The voice service is unavailable. Please try again later.") from None
+
+
 @app.post("/api/tests")
 def make_test(request: Request, name: str = Body(max_length=200), language: str = Body(max_length=20), case: str = Body(max_length=20),
               way: str = Body(max_length=20), phone: str = Body("", max_length=40), agreed: bool = Body(False)):
@@ -459,12 +487,17 @@ def start_talk(token: str):
 
 @app.post("/api/talk/{token}/answer")
 def answer_talk(token: str, sound: bytes = Body(media_type="application/octet-stream")):
+    if conversation := guest.active.get(token):
+        return conversation.answer(sarvam.connect(), sound)
     test_only(token)
     return trial.answer(sarvam.connect(), sound)
 
 
 @app.post("/api/talk/{token}/end")
 def end_talk(token: str):
+    if conversation := guest.active.get(token):
+        conversation.end()
+        return {"ok": True}
     test_only(token)
     trial.hang_up()
     return {"ok": True}

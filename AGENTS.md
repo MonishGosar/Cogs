@@ -58,6 +58,7 @@ Sarvam Year-End Hackathon, Open Initiative track. Submissions close 12 AM IST on
 - **In the browser:** our own loop. The page records one answer, `intake.take` handles it as on WhatsApp, and Bulbul speaks the reply. It needs only `SARVAM_API_KEY`. A link needs https on any device but this one, or the browser refuses the microphone.
 - **On a phone:** `sarvam.ring` places the call and Sarvam's agent talks, following `agent/prompt.md`. `sarvam.outcome` asks for the result while the Test calls screen is open, so no public address or webhook is needed. `intake.take` then reads the whole call.
 - Only the `OWNER_KEY` account and emails in `CALL_ACCOUNTS` may make tests, up to 40 a day. The agent's text and the variables in `trial.ring` must match; a test checks it.
+- Guests can start a temporary browser demo on `/tests` without signing in. All guests share ten starts per Indian calendar day. Only the count persists. The server clears each temporary workshop at the end or after twenty minutes. Guests cannot create hosted tests or dial a number.
 - A no said in a test phone call holds for every later test, even after it is deleted.
 - Real rounds do not ring phones yet. Only the Test calls screen does.
 

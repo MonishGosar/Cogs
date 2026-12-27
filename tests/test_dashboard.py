@@ -63,7 +63,7 @@ def test_the_landing_page_opens_every_screen_of_the_demo(visitor):
 
 
 def test_an_owner_is_not_told_to_sign_in_again(visitor, owner):
-    assert "Sign in" in visitor.get("/").text and "Sign in" not in owner.get("/").text
+    assert "Open demo" in visitor.get("/").text and "Sign in" not in owner.get("/").text
     owner.get("/sample/steel")
     page = owner.get("/dashboard").text
     assert "My factory" in page and "Sign in" not in page and "Sample" in page

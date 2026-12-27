@@ -1,5 +1,6 @@
 """Test calls: who may make one, a call in the browser, and a call on a phone. Stand-ins play Sarvam."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from types import SimpleNamespace as Box
 
@@ -7,6 +8,7 @@ import httpx
 import pytest
 
 import db
+import guest
 import sarvam
 import signin
 import trial
@@ -94,10 +96,75 @@ def outcome(client, token):
 
 # --- Who may make one ---
 
-def test_a_visitor_can_read_the_cases_but_not_make_a_test(visitor, line):
+def test_a_visitor_can_preview_the_demo_but_not_make_a_test(visitor, line):
     page = visitor.get("/tests").text
-    assert "Reports a stop hours later" in page and 'id="new"' not in page
+    assert "Copy demo link" in page and 'id="new"' not in page
     assert make(visitor).status_code == 403 and ring(visitor).status_code == 403
+
+
+def public(client, **changes):
+    return client.post("/api/demo/start", json={"language": "English", "agreed": True, **changes})
+
+
+def test_public_demo_only_uses_a_temporary_browser_session(visitor, owner, phone):
+    assert "<option selected>Marathi" in visitor.get("/tests?language=Marathi").text
+    reply = public(visitor, way="phone", phone=FRIEND, case="fine").json()
+    token = reply["token"]
+    session = guest.active[token]
+    assert reply["sound"] and "Ravi" in reply["english"] and not phone.rung
+    assert not trial.find(token) and visitor.get("/talk/" + token).status_code == 404
+    assert visitor.post(f"/api/talk/{token}/start").status_code == 404
+    assert "Your tests" not in owner.get("/tests").text
+    assert visitor.post("/api/orders", json={}).status_code == 403
+    assert visitor.post(f"/api/talk/{token}/end").is_success
+    assert not session.file.exists() and token not in guest.active
+
+
+def test_no_public_voice_when_key_is_missing(visitor):
+    assert "Listen to the example" in visitor.get("/tests").text
+    assert public(visitor).status_code == 503
+
+
+def test_quota_only_counts_valid_starts_and_resets_at_midnight(visitor, owner, line, monkeypatch):
+    monkeypatch.setattr(guest, "DAILY", 1)
+    assert public(visitor, agreed=False).status_code == 422 and public(visitor, language="other").status_code == 422
+    assert visitor.get("/tests").is_success
+    first = public(visitor).json()["token"]
+    visitor.post(f"/api/talk/{first}/end")
+    assert public(owner).status_code == 429 and make(owner, "demo").is_success
+    line.now = (line.now + timedelta(days=1)).replace(hour=0, minute=0)
+    new = public(visitor).json()["token"]
+    guest.active[new].timer.function()
+    assert visitor.post(f"/api/talk/{new}/answer", content=b"more").status_code == 404
+
+
+def test_only_ten_simultaneous_guests_can_start(visitor, line):
+    with ThreadPoolExecutor(12) as pool:
+        starts = list(pool.map(guest.reserve, [line.now.date()] * 15))
+    assert sum(starts) == 10 and public(visitor).status_code == 429
+
+
+def test_demo_stays_closed_when_shared_counter_is_unavailable(visitor, line, monkeypatch):
+    def unavailable():
+        raise ConnectionError("private details")
+
+    monkeypatch.setenv("DATABASE_URL", "stand-in")
+    monkeypatch.setattr(guest.store, "online", unavailable)
+    response = public(visitor)
+    assert response.status_code == 503 and "private details" not in response.text
+
+
+def test_guest_calls_are_separate_and_stop_at_seven(visitor, line):
+    first, second = (public(visitor).json()["token"] for _ in range(2))
+    line.means["3500"] = ({}, {"done": 3500, "counted": "total"})
+    for turn in range(1, 8):
+        data = visitor.post(f"/api/talk/{first}/answer", content=b"3500").json()
+        assert data["turn"] == turn and data["order"]["done"] == 3500
+    assert data["ended"] and first not in guest.active
+    assert visitor.post(f"/api/talk/{first}/answer", content=b"3500").status_code == 404
+    other = visitor.post(f"/api/talk/{second}/answer", content=b"all fine").json()
+    assert other["turn"] == 1 and other["order"]["done"] == 3000
+    guest.active[second].end()
 
 
 def test_signing_in_is_not_enough_to_spend_money(visitor, phone, monkeypatch):

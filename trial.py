@@ -18,6 +18,7 @@ import today
 STEP = "Plating"
 TURNS = 4                       # answers in a scripted browser test
 DEMO_TURNS = 7                  # the customer may add or correct updates
+TARGET, DAYS = 5000, 3          # the made-up necklace order
 OPEN = timedelta(days=1)        # how long a link works
 WAIT = timedelta(minutes=20)    # for a phone call's result
 MOST = 40                       # tests in one day, because each one costs credits
@@ -103,12 +104,19 @@ def make(owner, name, language, case, way, phone="", agreed=False):
     if sum(made(file).date() == moment.date() for file in folder(owner).glob("*.db")) >= MOST:
         raise db.Invalid(f"That is {MOST} tests today. Try again tomorrow, or delete old ones.")
 
-    token, setup = secrets.token_urlsafe(24), CASES[case]
+    token = secrets.token_urlsafe(24)
     db.FILE.set(folder(owner) / f"{token}.db")
+    workshop(moment, name, language, case, way, phone)
+    return token
+
+
+def workshop(moment, name, language, case, way, phone=""):
+    """Set up the sample in the selected file, including temporary guest demos."""
+    setup = CASES[case]
     db.save_process([{"name": "Polishing"}, {"name": STEP, "lead": setup.get("lead", 0)}, {"name": "Packing"}], True)
     db.add_people([{"name": name, "phone": MADE_UP + "1", "language": language, "step": STEP, "manager": "Test manager"},
                    {"name": "Test manager", "phone": MADE_UP + "2", "language": "English"}], consent=True, sample=True)
-    db.add_order("necklaces", 5000, (moment.date() + timedelta(days=3)).isoformat())
+    db.add_order("necklaces", TARGET, (moment.date() + timedelta(days=DAYS)).isoformat())
     [order] = db.list_orders()
     db.set_count(order["id"], STEP, setup["done"])
     with db.connect() as con:  # as if it had been counted yesterday evening, after four days of work
@@ -124,7 +132,6 @@ def make(owner, name, language, case, way, phone="", agreed=False):
     for key, value in {"case": case, "way": way, "phone": phone if way == "phone" else "", "state": "ready", "talk": "[]",
                        "made": moment.isoformat(), "say": setup["say"].replace("{earlier}", today.clock(earlier.replace(minute=0)))}.items():
         db.setting(key, value)
-    return token
 
 
 def made(file):

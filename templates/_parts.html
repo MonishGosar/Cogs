@@ -10,7 +10,7 @@
   </div>
   <div class="end">
     {% if sample or time %}<span class="{{ 'tag' if sample }}">{% if sample %}Sample{{ ", " if time }}{% endif %}<span class="time">{{ time }}</span></span>{% endif %}
-    {% if sample %}<a href="/mine">{{ "My factory" if known else "Sign in" }}</a>{% endif %}
+    {% if sample and known %}<a href="/mine">My factory</a>{% endif %}
   </div>
 </nav>
 {% endmacro %}

@@ -125,6 +125,7 @@ legend { padding: 0 0 .75rem; font-weight: 600; }
 .talking { display: grid; align-items: start; gap: 1.75rem; }
 .conversation { display: grid; gap: 1.25rem; max-width: 40rem; min-width: 0; }
 .call-controls { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+.call-controls select { width: auto; }
 .call-controls:has(#talk[hidden]) { display: none; }
 .talking #talk:not(:disabled):focus-visible { outline-offset: .25rem; }
 .talking .said-so-far:empty { display: none; }

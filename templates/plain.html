@@ -7,7 +7,10 @@
 </header>
 <main class="wide read">
 {% if page == "privacy" %}
-  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. This page says what it saves, who else handles it, and how to have it removed. Last changed on 26 December 2026.</p>
+  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. This page says what it saves, who else handles it, and how to have it removed. Last changed on 27 December 2026.</p>
+  <h2>If you try the guest demo</h2>
+  <p>Use made-up details. Sarvam processes each spoken answer. {{ brand }} does not save your audio. It deletes the temporary transcript and order from the server when the call ends or after twenty minutes. Close the tab to clear what you see. We keep a daily count of guest conversations.</p>
+  <p>A private test link from a host works differently. The host can read and delete the transcript.</p>
   <h2>If you sign in</h2>
   <p>Google tells us your name, your email address and an account number. We save them so that you can come back to your factory. We never see your Google password.</p>
   <p>We save what you add: your steps, orders, and your team’s names, phone numbers and languages. Each account has its own database, so no other account can see it.</p>
@@ -27,9 +30,10 @@
   <h2>Having it removed</h2>
   <p>An owner can delete a person, an order or a test at any time. {% if contact %}To delete a whole account, write to <a href="mailto:{{ contact }}">{{ contact }}</a>.{% endif %}</p>
 {% else %}
-  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. It is free to try. Last changed on 26 December 2026.</p>
+  <p>{{ brand }} is a project for the Sarvam Year-End Hackathon. It is free to try. Guests share ten browser conversations per day. Last changed on 27 December 2026.</p>
   <h2>What you agree to</h2>
   <ul>
+    <li>Use only made-up names and order details in the guest demo.</li>
     <li>Add only people who have agreed to talk to an AI by phone or WhatsApp.</li>
     <li>Respect it when someone asks not to be contacted.</li>
     <li>Don’t use {{ brand }} to threaten, spy on or sell to people.</li>
